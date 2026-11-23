@@ -1,4 +1,7 @@
-package top.jinhaze.agent.rag;
+package top.jinhaze.agent.rag.service;
+import top.jinhaze.agent.config.properties.RagProperties;
+import top.jinhaze.agent.rag.repository.EmbeddingClient;
+import top.jinhaze.agent.rag.repository.PgVectorStore;
 
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.UserMessage;
@@ -17,7 +20,6 @@ import top.jinhaze.agent.common.ApiException;
 /** RAG orchestration backed by PostgreSQL/pgvector persistence and cosine search. */
 @Service
 public class RagService {
-    private static final long MAX_FILE_SIZE_BYTES = 1024 * 1024;
     private static final int MAX_CHUNKS = 256;
     public record Chunk(int number, String text, List<Double> vector) {}
     public record DocumentInfo(String id, String name, int chunks) {}
@@ -39,7 +41,6 @@ public class RagService {
     public DocumentInfo upload(MultipartFile file) {
         requireEnabled();
         if (file.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "请选择非空的知识文档");
-        if (file.getSize() > MAX_FILE_SIZE_BYTES) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "知识文档不能超过 1 MB");
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().replace('\\', '/');
         name = name.substring(name.lastIndexOf('/') + 1);
         if (name.length() > 200 || !name.toLowerCase(Locale.ROOT).matches(".+\\.(txt|md)")) {

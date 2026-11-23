@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Typography, Upload } from 'antd';
 import { MailOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons';
-import { ApiError, errorMessage, request, uploadImage } from './api';
-import type { SessionUser } from './types';
-import UserAvatar from './UserAvatar';
+import { ApiError, errorMessage, request, uploadImage } from '../../api';
+import type { SessionUser } from '../../types';
+import UserAvatar from '../common/UserAvatar';
 
 export default function ProfileDialog({ open, user, onClose, onSuccess, onSessionExpired }: {
   open: boolean;

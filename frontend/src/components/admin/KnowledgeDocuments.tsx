@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Popconfirm, Space, Table, Upload } from 'antd';
-import { errorMessage, request } from './api';
+import { errorMessage, request } from '../../api';
 
 type KnowledgeDocument = { id: string; name: string; chunks: number };
 
@@ -35,7 +35,7 @@ export default function KnowledgeDocuments() {
   }
   return <Card title="知识库文档" style={{ marginTop: 24 }}>
     <Space orientation="vertical" style={{ width: '100%' }} size="middle">
-      <Alert type="info" showIcon title="上传 UTF-8 编码的 TXT 或 Markdown 文档（最多 1 MB）。系统自动分块并建立向量索引，供所有普通用户问答时检索。" />
+      <Alert type="info" showIcon title="上传 UTF-8 编码的 TXT 或 Markdown 文档（最多 10 MB）。系统自动分块并建立向量索引，供所有普通用户问答时检索。" />
       {error && <Alert type="error" showIcon title={error} />}
       <Space>
         <Upload accept=".txt,.md" showUploadList={false} disabled={busy}

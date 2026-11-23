@@ -3,7 +3,7 @@ import { Sender } from '@ant-design/x';
 import type { SenderRef } from '@ant-design/x/es/sender/interface';
 import { ArrowUpOutlined, LoadingOutlined } from '@ant-design/icons';
 import type { RefObject } from 'react';
-import type { ChatState, SessionUser } from '../types';
+import type { ChatState, SessionUser } from '../../types';
 
 export default function Composer({ composerRef, senderRef, notice, configuration, draft, disabled, sending, user, busy, onDraftChange, onSubmit, onNoticeClose }: {
   composerRef: RefObject<HTMLDivElement | null>;

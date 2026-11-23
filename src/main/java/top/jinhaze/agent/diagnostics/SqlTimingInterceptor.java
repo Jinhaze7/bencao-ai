@@ -1,4 +1,4 @@
-package top.jinhaze.agent.config;
+package top.jinhaze.agent.diagnostics;
 
 import java.sql.Statement;
 import java.util.concurrent.TimeUnit;

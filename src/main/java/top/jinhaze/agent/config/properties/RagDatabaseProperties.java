@@ -1,4 +1,4 @@
-package top.jinhaze.agent.rag;
+package top.jinhaze.agent.config.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;

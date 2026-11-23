@@ -1,4 +1,7 @@
-package top.jinhaze.agent.rag;
+package top.jinhaze.agent.rag.repository;
+import top.jinhaze.agent.config.properties.RagDatabaseProperties;
+import top.jinhaze.agent.config.properties.RagProperties;
+import top.jinhaze.agent.rag.service.RagService;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import jakarta.annotation.PreDestroy;
@@ -68,7 +71,6 @@ public class PgVectorStore {
 
     public void save(String id, String name, List<RagService.Chunk> chunks) {
         if (chunks.isEmpty()) throw new IllegalArgumentException("Document chunks must not be empty");
-        for (var chunk : chunks) vectorLiteral(chunk.vector());
         transactions.executeWithoutResult(status -> {
             jdbc.update("""
                     INSERT INTO rag_document (id, name, embedding_model, embedding_base_url, embedding_dimensions, chunk_count)

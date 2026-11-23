@@ -2,9 +2,9 @@ import { useMemo } from 'react';
 import { Avatar, Spin } from 'antd';
 import { Bubble, Welcome } from '@ant-design/x';
 import type { BubbleListProps } from '@ant-design/x/es/bubble/interface';
-import Markdown from '../Markdown';
-import UserAvatar from '../UserAvatar';
-import type { ChatMessage, SessionUser } from '../types';
+import Markdown from '../common/Markdown';
+import UserAvatar from '../common/UserAvatar';
+import type { ChatMessage, SessionUser } from '../../types';
 
 export default function ChatMessages({ user, initializing, workspaceLoading, loadingConversation, messages, sending }: {
   user: SessionUser | null;

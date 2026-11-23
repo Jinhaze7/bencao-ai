@@ -3,6 +3,7 @@ package top.jinhaze.agent.user.service;
 import lombok.extern.slf4j.Slf4j;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -56,14 +57,9 @@ public class UserService {
     }
 
     public SessionUser updateProfile(long userId, String username, String avatarUrl) {
-        if (username == null || username.isBlank() || username.length() > 64) {
-            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "名字不能为空，且最多64个字符");
-        }
         String avatar = normalizeAvatarUrl(avatarUrl);
-        if (!users.updateUsername(userId, username.strip())) {
-            throw ApiException.of(log, HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录");
-        }
-        if (avatar != null && !users.updateAvatar(userId, avatar)) {
+        // 名字和头像合并为一条 UPDATE，避免两次往返；avatar 为 null 时保留原头像。
+        if (!users.updateProfile(userId, username.strip(), avatar)) {
             throw ApiException.of(log, HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录");
         }
         SessionUser current = sessions.requestUser();
@@ -106,4 +102,35 @@ public class UserService {
             throw ApiException.of(log, HttpStatus.BAD_REQUEST, "密码至少8个字符，UTF-8编码后最多72字节");
         }
     }
+
+    /**
+     * 管理员查看全部用户，不返回密码哈希。
+     */
+    public List<UserSummary> listUsers() {
+        return users.listAll().stream()
+                .map(account -> new UserSummary(account.id(), account.username(), account.email(),
+                        account.role(), account.status(), account.avatarUrl()))
+                .toList();
+    }
+
+    /**
+     * 管理员重置指定用户的登录密码，覆盖为新密码。
+     * 普通管理员不能重置超级管理员的密码，避免提权。
+     */
+    public void resetPassword(long userId, String password) {
+        validatePassword(password);
+        UserAccount target = users.findById(userId)
+                .orElseThrow(() -> ApiException.of(log, HttpStatus.NOT_FOUND, "用户不存在"));
+        SessionUser actor = sessions.requestUser();
+        if (actor.role() != 1 && target.role() == 1) {
+            throw ApiException.of(log, HttpStatus.FORBIDDEN, "普通管理员不能重置超级管理员的密码");
+        }
+        if (!users.updatePassword(userId, BCrypt.hashpw(password))) {
+            throw ApiException.of(log, HttpStatus.NOT_FOUND, "用户不存在");
+        }
+        // 密码变更后旧会话仍持有原身份快照，主动踢下线强制重新登录。
+        sessions.invalidate(userId);
+    }
+
+    public record UserSummary(long id, String username, String email, int role, int status, String avatarUrl) {}
 }

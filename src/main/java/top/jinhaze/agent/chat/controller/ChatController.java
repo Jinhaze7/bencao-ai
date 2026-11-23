@@ -33,7 +33,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import top.jinhaze.agent.chat.service.ChatService;
 import top.jinhaze.agent.chat.service.ConversationEvents;
 import top.jinhaze.agent.chat.service.ConversationService;
-import top.jinhaze.agent.config.AgentProperties;
+import top.jinhaze.agent.config.properties.AgentProperties;
 import top.jinhaze.agent.common.ApiException;
 
 @RestController
@@ -97,13 +97,8 @@ public class ChatController {
     public ChatResponse chat(@PathVariable long id, @Valid @RequestBody ChatRequest request) {
         long userId = StpUtil.getLoginIdAsLong();
         var context = conversations.context(id, userId, properties.maxHistoryTurns());
-        List<Msg> input = new ArrayList<>();
-        for (var message : context.messages()) {
-            input.add("user".equals(message.role()) ? new UserMessage(message.content())
-                    : new AssistantMessage(message.content()));
-        }
         String question = request.message().strip();
-        input.add(new UserMessage(question));
+        List<Msg> input = buildInput(context, question);
         // 模型网络调用在数据库事务之外，成功后再原子保存完整问答。
         String reply = chat.reply(input);
         conversations.appendTurn(id, userId, context.lastSeq(), question, reply);
@@ -117,13 +112,8 @@ public class ChatController {
         long userId = StpUtil.getLoginIdAsLong();
         // 在进入异步线程和提交响应前验证对话归属。
         var context = conversations.context(id, userId, properties.maxHistoryTurns());
-        List<Msg> input = new ArrayList<>();
-        for (var message : context.messages()) {
-            input.add("user".equals(message.role()) ? new UserMessage(message.content())
-                    : new AssistantMessage(message.content()));
-        }
         String question = request.message().strip();
-        input.add(new UserMessage(question));
+        List<Msg> input = buildInput(context, question);
         StreamingResponseBody body = output -> {
             try {
                 send(output, "ready", "connected");
@@ -140,6 +130,16 @@ public class ChatController {
         return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM)
                 .header("X-Accel-Buffering", "no")
                 .header("Cache-Control", "no-store").body(body);
+    }
+
+    private List<Msg> buildInput(ConversationService.Context context, String question) {
+        List<Msg> input = new ArrayList<>();
+        for (var message : context.messages()) {
+            input.add("user".equals(message.role()) ? new UserMessage(message.content())
+                    : new AssistantMessage(message.content()));
+        }
+        input.add(new UserMessage(question));
+        return input;
     }
 
     private void send(OutputStream output, String event, Object data) {

@@ -1,4 +1,4 @@
-package top.jinhaze.agent.config;
+package top.jinhaze.agent.diagnostics;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import java.util.Map;

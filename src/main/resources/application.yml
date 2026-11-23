@@ -83,7 +83,7 @@ rag:
   enabled: ${RAG_ENABLED:true}
   dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
   postgres:
-    url: ${RAG_DB_URL:jdbc:postgresql://155.103.159.84/:5432/rag_1}
+    url: ${RAG_DB_URL:jdbc:postgresql://155.103.159.84:5432/user_4PME6z}
     username: ${RAG_DB_USERNAME:user_4PME6z}
     password: ${RAG_DB_PASSWORD:}
   api-key: ${RAG_EMBEDDING_API_KEY:}

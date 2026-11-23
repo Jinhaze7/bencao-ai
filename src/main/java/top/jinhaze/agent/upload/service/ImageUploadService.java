@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 import top.jinhaze.agent.common.ApiException;
-import top.jinhaze.agent.config.EasyImageProperties;
+import top.jinhaze.agent.config.properties.EasyImageProperties;
 
 @Service
 @Slf4j
@@ -44,9 +44,6 @@ public class ImageUploadService {
     public UploadedImage upload(MultipartFile file) {
         if (file.isEmpty()) {
             throw ApiException.of(log, HttpStatus.BAD_REQUEST, "请选择图片文件");
-        }
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw ApiException.of(log, HttpStatus.PAYLOAD_TOO_LARGE, "图片不能超过 10 MB");
         }
         byte[] bytes;
         try (InputStream input = file.getInputStream()) {

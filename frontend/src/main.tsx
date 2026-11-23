@@ -13,6 +13,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         token: {
           colorPrimary: '#174f46',
           colorInfo: '#174f46',
+          colorInfoBg: '#e8f0e1',
+          colorInfoBorder: '#b7d4b0',
           colorBgLayout: '#faf9f6',
           colorText: '#343833',
           colorTextSecondary: '#7b847d',

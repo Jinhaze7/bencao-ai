@@ -1,4 +1,5 @@
-package top.jinhaze.agent.rag;
+package top.jinhaze.agent.rag.controller;
+import top.jinhaze.agent.rag.service.RagService;
 
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;

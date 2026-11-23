@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import type { SenderRef } from '@ant-design/x/es/sender/interface';
 import ChatMessages from './ChatMessages';
 import Composer from './Composer';
-import type { ChatMessage, ChatState, SessionUser } from '../types';
+import type { ChatMessage, ChatState, SessionUser } from '../../types';
 
 export interface ChatWorkspaceHandle { captureStartBounds: () => void; }
 

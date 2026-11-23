@@ -1,4 +1,4 @@
-package top.jinhaze.agent.rag;
+package top.jinhaze.agent.config.properties;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

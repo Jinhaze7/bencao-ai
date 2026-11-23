@@ -1,8 +1,8 @@
 package top.jinhaze.agent.chat.service;
 
 import top.jinhaze.agent.common.ApiException;
-import top.jinhaze.agent.config.AgentProperties;
-import top.jinhaze.agent.rag.RagService;
+import top.jinhaze.agent.config.properties.AgentProperties;
+import top.jinhaze.agent.rag.service.RagService;
 import io.agentscope.core.ReActAgent;
 import io.agentscope.core.event.AgentResultEvent;
 import io.agentscope.core.event.TextBlockDeltaEvent;

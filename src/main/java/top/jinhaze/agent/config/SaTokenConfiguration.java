@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
-import top.jinhaze.agent.config.interceptor.LoginInterceptor;
+import top.jinhaze.agent.config.LoginInterceptor;
 import top.jinhaze.agent.auth.service.LoginSessionService;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 

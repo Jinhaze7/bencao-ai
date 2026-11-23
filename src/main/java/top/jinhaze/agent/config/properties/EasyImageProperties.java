@@ -1,4 +1,4 @@
-package top.jinhaze.agent.config;
+package top.jinhaze.agent.config.properties;
 
 import java.net.URI;
 import java.time.Duration;

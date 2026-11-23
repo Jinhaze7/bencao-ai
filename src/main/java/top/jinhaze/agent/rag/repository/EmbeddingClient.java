@@ -1,4 +1,5 @@
-package top.jinhaze.agent.rag;
+package top.jinhaze.agent.rag.repository;
+import top.jinhaze.agent.config.properties.RagProperties;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
@@ -71,9 +72,11 @@ public class EmbeddingClient {
     }
 
     static void validate(List<Double> vector) {
-        if (vector == null || vector.isEmpty() || vector.stream().anyMatch(v -> v == null || !Double.isFinite(v))
-                || vector.stream().mapToDouble(v -> v * v).sum() <= 0
-                || !Double.isFinite(vector.stream().mapToDouble(v -> v * v).sum())) {
+        if (vector == null || vector.isEmpty() || vector.stream().anyMatch(v -> v == null || !Double.isFinite(v))) {
+            throw new IllegalArgumentException("Invalid embedding vector");
+        }
+        double norm = vector.stream().mapToDouble(v -> v * v).sum();
+        if (!Double.isFinite(norm) || norm <= 0) {
             throw new IllegalArgumentException("Invalid embedding vector");
         }
     }

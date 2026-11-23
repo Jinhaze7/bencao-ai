@@ -1,4 +1,5 @@
 package top.jinhaze.agent.config;
+import top.jinhaze.agent.config.properties.AgentProperties;
 
 import io.agentscope.core.model.ExecutionConfig;
 import io.agentscope.core.model.GenerateOptions;

@@ -1,9 +1,9 @@
 package top.jinhaze.agent;
 
-import top.jinhaze.agent.config.AgentProperties;
-import top.jinhaze.agent.config.EasyImageProperties;
-import top.jinhaze.agent.rag.RagProperties;
-import top.jinhaze.agent.rag.RagDatabaseProperties;
+import top.jinhaze.agent.config.properties.AgentProperties;
+import top.jinhaze.agent.config.properties.EasyImageProperties;
+import top.jinhaze.agent.config.properties.RagProperties;
+import top.jinhaze.agent.config.properties.RagDatabaseProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

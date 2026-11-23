@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Input, Modal, Tabs } from 'antd';
 import { LockOutlined, MailOutlined, SafetyCertificateOutlined, UserOutlined } from '@ant-design/icons';
-import { errorMessage, request } from './api';
-import type { SessionUser } from './types';
+import { errorMessage, request } from '../../api';
+import type { SessionUser } from '../../types';
 
 interface Credentials {
   username?: string;

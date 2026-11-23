@@ -1,4 +1,4 @@
-package top.jinhaze.agent.config;
+package top.jinhaze.agent.config.properties;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

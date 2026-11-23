@@ -6,6 +6,15 @@ export interface SessionUser {
   avatarUrl: string | null;
 }
 
+export interface AdminUser {
+  id: number;
+  username: string;
+  email: string;
+  role: 0 | 1 | 2;
+  status: 0 | 1;
+  avatarUrl: string | null;
+}
+
 export interface ChatState {
   model: string;
   configured: boolean;

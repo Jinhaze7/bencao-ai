@@ -2,9 +2,9 @@ import { Button, Dropdown, Skeleton, Spin, Tooltip } from 'antd';
 import { Conversations } from '@ant-design/x';
 import { DeleteOutlined, HistoryOutlined, LogoutOutlined, MessageOutlined, PlusOutlined, RightOutlined, UserOutlined } from '@ant-design/icons';
 import type { UIEvent } from 'react';
-import UserAvatar from '../UserAvatar';
-import { rememberConversation } from '../utils';
-import type { Conversation, SessionUser } from '../types';
+import UserAvatar from '../common/UserAvatar';
+import { rememberConversation } from '../../utils';
+import type { Conversation, SessionUser } from '../../types';
 
 export default function Sidebar({ user, initializing, workspaceLoading, busy, conversations, activeId, hasMore, loadingMore, onToggleSidebar, onStartNewChat, onHistoryScroll, onLoadMore, onSelect, onDelete, onProfile, onLogout, onLogin }: {
   user: SessionUser | null;

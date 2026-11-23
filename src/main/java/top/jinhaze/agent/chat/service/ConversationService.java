@@ -3,6 +3,7 @@ package top.jinhaze.agent.chat.service;
 import lombok.extern.slf4j.Slf4j;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -22,6 +23,7 @@ import top.jinhaze.agent.common.ApiException;
 @Slf4j
 public class ConversationService {
     public static final int MAX_TITLE_CODEPOINTS = 40;
+    private static final String DEFAULT_TITLE = "新对话";
     private final ChatConversationMapper conversations;
     private final ChatMessageMapper messages;
     private final ApplicationEventPublisher events;
@@ -75,8 +77,15 @@ public class ConversationService {
     public Conversation create(long userId) {
         ChatConversation conversation = new ChatConversation();
         conversation.setUserId(userId);
+        conversation.setTitle(DEFAULT_TITLE);
+        // 时间列不显式写值：交给数据库 CURRENT_TIMESTAMP(3) 生成，与全表时间基准一致
+        // （连接串声明 connectionTimeZone=UTC，Java now() 可能差一个时区）。
         conversations.insert(conversation);
-        return requireOwned(conversation.getId(), userId, false);
+        // 主键由 insert 回填；时间仅供响应展示（前端不用于排序），无需再回查数据库。
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
+        conversation.setCreatedAt(now);
+        conversation.setUpdatedAt(now);
+        return toConversation(conversation);
     }
 
     @Transactional(readOnly = true)

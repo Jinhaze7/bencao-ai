@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Drawer } from 'antd';
-import { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MIN_WIDTH, clampSidebarWidth, sidebarMaxWidth } from '../utils';
+import { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MIN_WIDTH, clampSidebarWidth, sidebarMaxWidth } from '../../utils';
 
 export default function SidebarShell({ collapsed, width, drawerOpen, onWidthChange, onDrawerClose, children }: {
   collapsed: boolean;

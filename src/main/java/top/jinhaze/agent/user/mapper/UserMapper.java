@@ -1,5 +1,6 @@
 package top.jinhaze.agent.user.mapper;
 
+import java.util.List;
 import java.util.Optional;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -20,18 +21,27 @@ public interface UserMapper extends BaseMapper<User> {
         return Optional.ofNullable(selectById(id)).map(User::toAccount);
     }
 
-    default boolean updateUsername(long id, String username) {
+    default List<UserAccount> listAll() {
+        return selectList(new LambdaQueryWrapper<User>().orderByAsc(User::getId))
+                .stream().map(User::toAccount).toList();
+    }
+
+    /**
+     * 一次 UPDATE 同时更新名字与头像；avatarUrl 为 null 时保留原头像。
+     * 相比拆成两条语句，省一次数据库往返且两条字段的更新是原子的。
+     */
+    default boolean updateProfile(long id, String username, String avatarUrl) {
         return update(null, new LambdaUpdateWrapper<User>()
                 .set(User::getUsername, username)
+                .set(avatarUrl != null, User::getAvatarUrl, avatarUrl)
                 .eq(User::getId, id)
                 .eq(User::getStatus, 0)) == 1;
     }
 
-    default boolean updateAvatar(long id, String avatarUrl) {
+    default boolean updatePassword(long id, String passwordHash) {
         return update(null, new LambdaUpdateWrapper<User>()
-                .set(User::getAvatarUrl, avatarUrl)
-                .eq(User::getId, id)
-                .eq(User::getStatus, 0)) == 1;
+                .set(User::getPasswordHash, passwordHash)
+                .eq(User::getId, id)) == 1;
     }
 
     default UserAccount create(String username, String email, String passwordHash, int role) {
@@ -40,7 +50,10 @@ public interface UserMapper extends BaseMapper<User> {
         user.setEmail(email);
         user.setPasswordHash(passwordHash);
         user.setRole(role);
+        // status 显式写入，与表默认值 0 一致；avatar_url 保持 null（表默认 null）。
+        // insert 后主键回填到实体，直接构造返回值，省去一次 findById 回查。
+        user.setStatus(0);
         insert(user);
-        return findById(user.getId()).orElseThrow();
+        return user.toAccount();
     }
 }
