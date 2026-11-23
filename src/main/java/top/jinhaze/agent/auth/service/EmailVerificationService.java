@@ -1,7 +1,9 @@
 package top.jinhaze.agent.auth.service;
 
 import jakarta.mail.MessagingException;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -46,12 +48,15 @@ public class EmailVerificationService {
     private final StringRedisTemplate redis;
     private final JavaMailSender mail;
     private final String sender;
+    private final String senderName;
 
     public EmailVerificationService(StringRedisTemplate redis, JavaMailSender mail,
-            @Value("${app.mail-from:}") String sender) {
+            @Value("${app.mail-from:}") String sender,
+            @Value("${app.mail-from-name:}") String senderName) {
         this.redis = redis;
         this.mail = mail;
         this.sender = sender;
+        this.senderName = senderName;
     }
 
     public void send(String rawEmail) {
@@ -69,13 +74,15 @@ public class EmailVerificationService {
         MimeMessage message = mail.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
-            helper.setFrom(sender);
+            helper.setFrom(senderName.isBlank()
+                    ? new InternetAddress(sender)
+                    : new InternetAddress(sender, senderName, StandardCharsets.UTF_8.name()));
             helper.setTo(email);
             helper.setSubject("本草AI 注册验证码");
             helper.setText("你的注册验证码是：" + code + "\n验证码5分钟内有效，请勿向他人泄露。\n如非本人操作，请忽略此邮件。",
                     buildHtml(code));
             mail.send(message);
-        } catch (MailException | MessagingException exception) {
+        } catch (MailException | MessagingException | UnsupportedEncodingException exception) {
             redis.delete(List.of(key, cooldown));
             throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "验证码邮件发送失败，请稍后重试", exception);
         }

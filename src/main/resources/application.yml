@@ -65,6 +65,7 @@ sa-token:
     same-site: Strict
 app:
   mail-from: ${MAIL_FROM:}
+  mail-from-name: ${MAIL_FROM_NAME:}
   easyimage:
     upload-url: ${EASYIMAGE_UPLOAD_URL:http://155.103.159.84:40061/api/index.php}
     token: ${EASYIMAGE_TOKEN:}
