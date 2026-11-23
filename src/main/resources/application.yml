@@ -12,25 +12,11 @@ spring:
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
     druid:
-      initial-size: 1
+      initial-size: 5
       min-idle: 5
       max-active: 20
       max-wait: 60000
       time-between-eviction-runs-millis: 60000
-      filter:
-        slf4j:
-          enabled: true
-          connection-log-enabled: false
-          result-set-log-enabled: false
-          statement-log-enabled: true
-          statement-parameter-set-log-enabled: false
-          statement-executable-sql-log-enable: false
-          statement-prepare-after-log-enabled: false
-          statement-close-after-log-enabled: false
-          statement-execute-after-log-enabled: true
-          statement-execute-query-after-log-enabled: true
-          statement-execute-update-after-log-enabled: true
-          statement-execute-batch-after-log-enabled: true
   data:
     redis:
       host: ${REDIS_HOST:155.103.159.84}
@@ -52,12 +38,10 @@ spring:
       mail.smtp.connectiontimeout: 15000
       mail.smtp.timeout: 15000
       mail.smtp.writetimeout: 15000
-logging:
-  level:
-    druid.sql.Statement: DEBUG
 
 mybatis-plus:
   configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
     map-underscore-to-camel-case: true
   global-config:
     banner: false

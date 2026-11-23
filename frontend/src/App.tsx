@@ -301,6 +301,7 @@ export default function App() {
 
   function deleteConversation(id: number) {
     modal.confirm({
+      centered: true,
       title: '删除这段对话？',
       content: '对话及其中的消息将被删除，删除后无法恢复。',
       okText: '删除', cancelText: '保留', okButtonProps: { danger: true },
