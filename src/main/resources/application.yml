@@ -1,0 +1,108 @@
+server:
+  port: ${SERVER_PORT:8080}
+spring:
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  application:
+    name: agentscope-qa-demo
+  datasource:
+    url: ${DB_URL:jdbc:mysql://155.103.159.84:3306/bishe?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+    druid:
+      initial-size: 1
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      filter:
+        slf4j:
+          enabled: true
+          connection-log-enabled: false
+          result-set-log-enabled: false
+          statement-log-enabled: true
+          statement-parameter-set-log-enabled: false
+          statement-executable-sql-log-enable: false
+          statement-prepare-after-log-enabled: false
+          statement-close-after-log-enabled: false
+          statement-execute-after-log-enabled: true
+          statement-execute-query-after-log-enabled: true
+          statement-execute-update-after-log-enabled: true
+          statement-execute-batch-after-log-enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:155.103.159.84}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DATABASE:0}
+      timeout: 3s
+      repositories:
+        enabled: false
+  mail:
+    host: ${MAIL_HOST:smtp.163.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
+      mail.smtp.ssl.enable: ${MAIL_SSL_ENABLED:true}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 15000
+      mail.smtp.timeout: 15000
+      mail.smtp.writetimeout: 15000
+logging:
+  level:
+    druid.sql.Statement: DEBUG
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+
+sa-token:
+  token-name: SESSION
+  timeout: 1800
+  active-timeout: 1800
+  is-concurrent: true
+  is-share: false
+  is-read-body: false
+  is-read-header: false
+  is-read-cookie: true
+  token-style: random-64
+app:
+  mail-from: ${MAIL_FROM:${MAIL_USERNAME:}}
+  easyimage:
+    upload-url: ${EASYIMAGE_UPLOAD_URL:http://155.103.159.84:40061/api/index.php}
+    token: ${EASYIMAGE_TOKEN:}
+    timeout: ${EASYIMAGE_TIMEOUT:30s}
+
+agent:
+  api-key: ${AGENT_API_KEY:}
+  base-url: ${AGENT_BASE_URL:https://ai.entrylk.cn/v1}
+  model: ${AGENT_MODEL:gpt-6.2-sol}
+  system-prompt: 你是一个友好、准确的中文问答助手。优先使用简体中文回答，结合对话上下文，表达清晰简洁。不确定时明确说明，不编造事实。
+  max-history-turns: ${AGENT_MAX_HISTORY_TURNS:10}
+  timeout: ${AGENT_TIMEOUT:60s}
+
+rag:
+  enabled: ${RAG_ENABLED:true}
+  dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
+  postgres:
+    url: ${RAG_DB_URL:jdbc:postgresql://155.103.159.84/:5432/rag_1}
+    username: ${RAG_DB_USERNAME:user_4PME6z}
+    password: ${RAG_DB_PASSWORD:}
+  api-key: ${RAG_EMBEDDING_API_KEY:}
+  base-url: ${RAG_EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+  embedding-model: ${RAG_EMBEDDING_MODEL:text-embedding-v3}
+  timeout: ${RAG_TIMEOUT:30s}
+  chunk-size: ${RAG_CHUNK_SIZE:800}
+  chunk-overlap: ${RAG_CHUNK_OVERLAP:120}
+  top-k: ${RAG_TOP_K:5}
+  min-score: ${RAG_MIN_SCORE:0.35}
+  max-context-chars: ${RAG_MAX_CONTEXT_CHARS:6000}
+

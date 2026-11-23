@@ -1,0 +1,9 @@
+/target/
+.idea/
+.vscode/
+.workbuddy/
+*.iml
+*.log
+.env
+application-local.yml
+/data/rag/
