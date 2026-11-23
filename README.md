@@ -112,7 +112,7 @@ SMTP未配置时，系统仍可供已有账号登录，发送注册验证码返�
 
 ## HTTP接口
 
-仅知识文档上传（`RagController`）、图片上传（`ImageUploadController`）和头像更新（`UserAvatarController`）的写接口校验请求头 `X-Requested-With: XMLHttpRequest`；Auth 与 Chat 的写接口依赖同源 Cookie 与登录态，不校验该头。请求体统一使用 JSON，网页写请求已自动携带。
+仅知识文档上传（`RagController`）和图片上传（`ImageUploadController`）的写接口校验请求头 `X-Requested-With: XMLHttpRequest`；Auth 与 Chat 的写接口依赖同源 Cookie 与登录态，不校验该头。请求体统一使用 JSON，网页写请求已自动携带。
 这用于同源Cookie请求的CSRF保护，项目不开放跨域。登录后客户端继续携带 `SESSION` Cookie，不通过URL或请求体传递登录凭证。
 
 | 方法 | 路径 | 请求 / 用途 |
@@ -120,7 +120,8 @@ SMTP未配置时，系统仍可供已有账号登录，发送注册验证码返�
 | POST | `/api/auth/email-code` | `{"email":"reader@example.com"}`，发送注册验证码，成功204 |
 | POST | `/api/auth/register` | `{"username":"小明","email":"reader@example.com","password":"Password123!","code":"123456"}`，成功201，注册后需登录 |
 | POST | `/api/auth/login` | `{"email":"reader@example.com","password":"Password123!"}`，成功200并设置Cookie |
-| GET | `/api/auth/me` | 当前用户的id、username、email、role |
+| GET | `/api/auth/me` | 当前用户的id、username、email、role、avatarUrl |
+| PUT | `/api/auth/me` | `{"username":"小明","avatarUrl":"http://图床地址/i/图片.png"}`，更新当前用户名字与头像，`avatarUrl` 省略或为 null 表示不改头像，成功200返回完整用户信息 |
 | POST | `/api/auth/logout` | 退出当前登录，成功204 |
 | POST | `/api/admin/users` | `{"username":"文档管理员","email":"document-admin@example.com","password":"Password123!"}`，仅超管可创建普通管理员 |
 | GET | `/api/chat` | 当前模型和配置状态，仅普通用户 |

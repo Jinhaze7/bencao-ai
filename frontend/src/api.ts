@@ -1,4 +1,4 @@
-import type { SessionUser, UploadedImage } from './types';
+import type { UploadedImage } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -9,7 +9,7 @@ export class ApiError extends Error {
 
 export async function request<T>(
   path: string,
-  options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+  options: { method?: string; body?: unknown; signal?: AbortSignal; keepalive?: boolean } = {},
 ): Promise<T> {
   const method = options.method ?? 'GET';
   const isFormData = options.body instanceof FormData;
@@ -23,6 +23,7 @@ export async function request<T>(
     credentials: 'same-origin',
     headers,
     signal: options.signal,
+    keepalive: options.keepalive,
     body: isFormData ? options.body as FormData : options.body === undefined ? undefined : JSON.stringify(options.body),
   });
   if (response.status === 204) return undefined as T;
@@ -53,10 +54,6 @@ function imageFormData(file: File): FormData {
 
 export async function uploadImage(file: File, signal?: AbortSignal): Promise<UploadedImage> {
   return request<UploadedImage>('/api/uploads/images', { method: 'POST', body: imageFormData(file), signal });
-}
-
-export async function uploadAvatar(file: File, signal?: AbortSignal): Promise<SessionUser> {
-  return request<SessionUser>('/api/auth/me/avatar', { method: 'PUT', body: imageFormData(file), signal });
 }
 
 /** POST + SSE：保留 Cookie 与同源校验，按完整事件解析任意网络分块。 */

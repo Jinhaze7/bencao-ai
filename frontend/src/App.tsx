@@ -272,15 +272,14 @@ export default function App() {
     });
   }
 
-  async function logout() {
-    try {
-      await request('/api/auth/logout', { method: 'POST' });
-      setUser(null);
-      clearWorkspace();
-      setDraft('');
-      setNotice('');
-      void toast.success('已退出登录');
-    } catch (reason) { reportError(reason); }
+  function logout() {
+    // 本地优先退出：立即清理界面，服务端会话后台撤销，不阻塞。
+    setUser(null);
+    clearWorkspace();
+    setDraft('');
+    setNotice('');
+    void toast.success('已退出登录');
+    void request('/api/auth/logout', { method: 'POST', keepalive: true }).catch(() => undefined);
   }
 
   async function loggedIn(account: SessionUser) {
@@ -305,6 +304,6 @@ export default function App() {
       {user && user.role !== 0 ? <section className="conversation"><AdminWorkspace user={user} /></section> : <ChatWorkspace ref={workspaceRef} user={user} initializing={initializing} workspaceLoading={workspaceLoading} loadingConversation={loadingConversation} messages={messages} sending={sending} notice={notice} configuration={configuration} draft={draft} busy={busy} senderRef={senderRef} onDraftChange={setDraft} onSubmit={submit} onNoticeClose={() => setNotice('')} />}
     </main>
     <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onSuccess={account => void loggedIn(account)} />
-    {user && <ProfileDialog open={profileOpen} user={user} onClose={() => setProfileOpen(false)} onSuccess={account => { setUser(account); setProfileOpen(false); void toast.success('个人信息已更新'); }} onAvatarChange={account => { setUser(account); void toast.success('头像已更新'); }} onSessionExpired={reason => { setProfileOpen(false); reportError(reason); }} />}
+    {user && <ProfileDialog open={profileOpen} user={user} onClose={() => setProfileOpen(false)} onSuccess={account => { setUser(account); setProfileOpen(false); void toast.success('个人信息已更新'); }} onSessionExpired={reason => { setProfileOpen(false); reportError(reason); }} />}
   </div>;
 }

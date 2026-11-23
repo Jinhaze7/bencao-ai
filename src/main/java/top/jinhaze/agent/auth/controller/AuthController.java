@@ -38,9 +38,12 @@ public class AuthController {
         return sessions.requestUser();
     }
 
+    /**
+     * 更新当前登录用户的名字与头像；头像地址由通用图片上传接口返回，确认保存时才写入账号。
+     */
     @PutMapping("/me")
     public SessionUser updateProfile(@Valid @RequestBody UpdateProfileRequest request) {
-        SessionUser user = users.updateUsername(StpUtil.getLoginIdAsLong(), request.username());
+        SessionUser user = users.updateProfile(StpUtil.getLoginIdAsLong(), request.username(), request.avatarUrl());
         sessions.updateCurrentUser(user);
         return user;
     }
@@ -86,7 +89,9 @@ public class AuthController {
     }
 
     public record EmailRequest(@NotBlank @Email @Size(max = 254) String email) {}
-    public record UpdateProfileRequest(@NotBlank @Size(max = 64) String username) {}
+    public record UpdateProfileRequest(
+            @NotBlank @Size(max = 64) String username,
+            @Size(max = 2048) String avatarUrl) {}
     public record LoginRequest(
             @NotBlank @Email @Size(max = 254) String email,
             @NotBlank @Size(max = 72) String password) {}

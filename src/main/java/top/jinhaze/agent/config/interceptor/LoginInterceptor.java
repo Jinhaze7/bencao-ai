@@ -18,7 +18,8 @@ public class LoginInterceptor extends SaInterceptor {
     public LoginInterceptor(UserMapper users, LoginSessionService sessions) {
         super(handler -> {
             SaRouter.match("/api/**")
-                    .notMatch("/api/auth/login", "/api/auth/register", "/api/auth/email-code")
+                    // logout 只需注销会话，无需查库/续期，交由控制器幂等处理。
+                    .notMatch("/api/auth/login", "/api/auth/register", "/api/auth/email-code", "/api/auth/logout")
                     .check(route -> {
                         StpUtil.checkLogin();
                         if (sessions.requestUser() != null) return;
