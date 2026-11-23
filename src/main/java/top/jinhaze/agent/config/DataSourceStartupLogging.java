@@ -4,15 +4,14 @@ import com.alibaba.druid.pool.DruidDataSource;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.stereotype.Component;
 
 /** 记录数据源 Bean 的初始化阶段，辅助定位启动时的连接等待。 */
 @Component
+@Slf4j
 public class DataSourceStartupLogging implements BeanPostProcessor {
-    private static final Logger log = LoggerFactory.getLogger(DataSourceStartupLogging.class);
     private final Map<String, Long> startedAt = new ConcurrentHashMap<>();
 
     @Override

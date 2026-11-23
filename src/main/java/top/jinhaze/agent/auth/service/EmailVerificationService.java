@@ -10,8 +10,7 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -24,8 +23,8 @@ import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.user.service.UserService;
 
 @Service
+@Slf4j
 public class EmailVerificationService {
-    private static final Logger log = LoggerFactory.getLogger(EmailVerificationService.class);
     private static final SecureRandom RANDOM = new SecureRandom();
     // 验证与消费原子执行；最多尝试5次，成功后立即删除，禁止重放。
     private static final DefaultRedisScript<Long> VERIFY = new DefaultRedisScript<>("""

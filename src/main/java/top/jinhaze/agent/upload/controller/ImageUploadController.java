@@ -1,8 +1,7 @@
 package top.jinhaze.agent.upload.controller;
 
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,8 +17,8 @@ import top.jinhaze.agent.upload.service.ImageUploadService;
 @RestController
 @RequestMapping("/api/uploads")
 @RequiredArgsConstructor
+@Slf4j
 public class ImageUploadController {
-    private static final Logger log = LoggerFactory.getLogger(ImageUploadController.class);
     private final ImageUploadService images;
 
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

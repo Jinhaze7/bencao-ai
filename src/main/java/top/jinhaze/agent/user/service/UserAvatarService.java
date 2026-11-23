@@ -18,7 +18,7 @@ public class UserAvatarService {
         this.images = images;
     }
 
-    public SessionUser update(long userId, MultipartFile file) {
+    public String update(long userId, MultipartFile file) {
         // 复用图床格式、大小和超时校验；不允许客户端直接提交任意头像地址。
         var image = images.upload(file);
         if (image.url().length() > 2048) {
@@ -27,9 +27,6 @@ public class UserAvatarService {
         if (!users.updateAvatar(userId, image.url())) {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录");
         }
-        return users.findById(userId)
-                .filter(user -> user.status() == 0)
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录"))
-                .sessionUser();
+        return image.url();
     }
 }

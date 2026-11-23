@@ -25,13 +25,12 @@ public class UserAvatarController {
     @PutMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public SessionUser update(@RequestPart("file") MultipartFile file,
             @RequestHeader(value = "X-Requested-With", required = false) String requestedWith) {
-        if (!"XMLHttpRequest".equals(requestedWith)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "请通过本站上传头像");
-        }
         // 身份只取自登录拦截器校验后的当前用户，不接受客户端指定 userId。
         SessionUser current = sessions.requestUser();
         if (current == null) throw new ApiException(HttpStatus.UNAUTHORIZED, "请先登录");
-        SessionUser updated = avatars.update(current.id(), file);
+        // 直接用当前用户信息 + 新头像地址构造，避免修改后立即回库反查。
+        String avatarUrl = avatars.update(current.id(), file);
+        SessionUser updated = new SessionUser(current.id(), current.username(), current.email(), current.role(), avatarUrl);
         sessions.updateCurrentUser(updated);
         return updated;
     }

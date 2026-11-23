@@ -1,7 +1,6 @@
 package top.jinhaze.agent.user.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
@@ -15,8 +14,8 @@ import top.jinhaze.agent.user.model.UserAccount;
 import top.jinhaze.agent.auth.service.LoginSessionService;
 
 @Service
+@Slf4j
 public class UserService {
-    private static final Logger log = LoggerFactory.getLogger(UserService.class);
     private final UserMapper users;
     private final LoginSessionService sessions;
     private final String dummyHash;

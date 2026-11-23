@@ -1,15 +1,14 @@
 package top.jinhaze.agent.chat.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 @Service
+@Slf4j
 public class ConversationTitleService {
-    private static final Logger log = LoggerFactory.getLogger(ConversationTitleService.class);
     private final ChatService chat;
     private final ConversationService conversations;
     private final ConversationEvents events;

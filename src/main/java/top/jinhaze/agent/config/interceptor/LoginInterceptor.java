@@ -1,7 +1,6 @@
 package top.jinhaze.agent.config.interceptor;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import cn.dev33.satoken.SaManager;
 import cn.dev33.satoken.interceptor.SaInterceptor;
 import cn.dev33.satoken.router.SaRouter;
@@ -13,8 +12,8 @@ import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.user.mapper.UserMapper;
 
 @Component
+@Slf4j
 public class LoginInterceptor extends SaInterceptor {
-    private static final Logger log = LoggerFactory.getLogger(LoginInterceptor.class);
 
     public LoginInterceptor(UserMapper users, LoginSessionService sessions) {
         super(handler -> {

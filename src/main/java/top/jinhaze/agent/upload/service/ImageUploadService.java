@@ -9,8 +9,7 @@ import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -27,9 +26,9 @@ import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.config.EasyImageProperties;
 
 @Service
+@Slf4j
 public class ImageUploadService {
     public static final int MAX_FILE_SIZE = 10 * 1024 * 1024;
-    private static final Logger log = LoggerFactory.getLogger(ImageUploadService.class);
     private final EasyImageProperties properties;
     private final RestClient client;
 

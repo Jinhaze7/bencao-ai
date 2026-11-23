@@ -18,15 +18,13 @@ import java.util.List;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 public class ChatService {
-
-    private static final Logger log = LoggerFactory.getLogger(ChatService.class);
     private final OpenAIChatModel model;
     private final AgentProperties properties;
     private final RagService rag;

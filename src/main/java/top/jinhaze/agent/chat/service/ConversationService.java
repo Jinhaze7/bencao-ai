@@ -1,7 +1,6 @@
 package top.jinhaze.agent.chat.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,9 +19,9 @@ import top.jinhaze.agent.chat.mapper.ChatMessageMapper;
 import top.jinhaze.agent.common.ApiException;
 
 @Service
+@Slf4j
 public class ConversationService {
     public static final int MAX_TITLE_CODEPOINTS = 40;
-    private static final Logger log = LoggerFactory.getLogger(ConversationService.class);
     private final ChatConversationMapper conversations;
     private final ChatMessageMapper messages;
     private final ApplicationEventPublisher events;
