@@ -1,5 +1,7 @@
 package top.jinhaze.agent.auth.service;
 
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,8 +17,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.user.service.UserService;
@@ -65,14 +67,16 @@ public class EmailVerificationService {
         }
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         redis.execute(SAVE, List.of(key), digest(email, code));
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(sender);
-        message.setTo(email);
-        message.setSubject("本草AI 注册验证码");
-        message.setText("你的注册验证码是：" + code + "\n验证码5分钟内有效，请勿向他人泄露。\n如非本人操作，请忽略此邮件。");
+        MimeMessage message = mail.createMimeMessage();
         try {
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            helper.setFrom(sender);
+            helper.setTo(email);
+            helper.setSubject("本草AI 注册验证码");
+            helper.setText("你的注册验证码是：" + code + "\n验证码5分钟内有效，请勿向他人泄露。\n如非本人操作，请忽略此邮件。",
+                    buildHtml(code));
             mail.send(message);
-        } catch (MailException exception) {
+        } catch (MailException | MessagingException exception) {
             redis.delete(List.of(key, cooldown));
             throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "验证码邮件发送失败，请稍后重试", exception);
         }
@@ -84,6 +88,51 @@ public class EmailVerificationService {
         if (!Long.valueOf(1).equals(result)) {
             throw ApiException.of(log, HttpStatus.BAD_REQUEST, "验证码不正确、已失效或尝试次数过多");
         }
+    }
+
+    private static String buildHtml(String code) {
+        return """
+                <!DOCTYPE html>
+                <html lang="zh-CN">
+                <head>
+                  <meta charset="UTF-8">
+                  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                  <title>本草AI 注册验证码</title>
+                </head>
+                <body style="margin:0;padding:0;background-color:#f4f7f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;">
+                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f7f4;padding:32px 0;">
+                    <tr>
+                      <td align="center">
+                        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="width:480px;max-width:92%;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(31,77,52,0.08);">
+                          <tr>
+                            <td style="background:linear-gradient(135deg,#1f7a4d,#2fa86a);padding:28px 32px;color:#ffffff;">
+                              <div style="font-size:20px;font-weight:700;letter-spacing:1px;">本草AI</div>
+                              <div style="margin-top:6px;font-size:13px;opacity:0.85;">中药材智能问答与知识库</div>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="padding:32px;">
+                              <p style="margin:0 0 8px;font-size:16px;color:#1f3d2e;font-weight:600;">你好，</p>
+                              <p style="margin:0 0 24px;font-size:14px;line-height:1.7;color:#5b6b62;">你正在注册本草AI账号，请使用以下验证码完成验证：</p>
+                              <div style="text-align:center;margin:0 0 24px;">
+                                <span style="display:inline-block;padding:16px 28px;background-color:#eef7f1;border:1px dashed #2fa86a;border-radius:12px;font-size:32px;font-weight:700;letter-spacing:8px;color:#1f7a4d;">{{code}}</span>
+                              </div>
+                              <p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:#8a978f;">验证码 5 分钟内有效，请勿向他人泄露。</p>
+                              <p style="margin:0;font-size:13px;line-height:1.7;color:#8a978f;">如非本人操作，请忽略此邮件。</p>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="padding:18px 32px;background-color:#f7faf8;border-top:1px solid #e8f0eb;text-align:center;font-size:12px;color:#a3b0a8;">
+                              本邮件由系统自动发送，请勿直接回复
+                            </td>
+                          </tr>
+                        </table>
+                      </td>
+                    </tr>
+                  </table>
+                </body>
+                </html>
+                """.replace("{{code}}", code);
     }
 
     private static String codeKey(String email) {
