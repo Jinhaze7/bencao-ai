@@ -11,11 +11,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.example</groupId>
-    <artifactId>agentscope-qa-demo</artifactId>
+    <groupId>top.jinhaze</groupId>
+    <artifactId>herbal-agent</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>AgentScope QA Demo</name>
-    <description>基于 AgentScope Java 的简单多轮问答 Demo</description>
+    <name>本草AI</name>
+    <description>基于 Spring Boot 与 AgentScope 的中文问答与知识库（RAG）服务</description>
 
     <properties>
         <java.version>21</java.version>
@@ -94,6 +94,17 @@
             <groupId>io.agentscope</groupId>
             <artifactId>agentscope-core</artifactId>
             <version>${agentscope.version}</version>
+            <exclusions>
+                <!-- 排除 OTel，避免 MySQL 驱动建连时做反向 DNS 解析导致启动缓慢 -->
+                <exclusion>
+                    <groupId>io.opentelemetry</groupId>
+                    <artifactId>opentelemetry-api</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.opentelemetry.instrumentation</groupId>
+                    <artifactId>opentelemetry-reactor-3.1</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>io.agentscope</groupId>

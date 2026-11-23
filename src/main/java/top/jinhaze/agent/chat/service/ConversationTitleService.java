@@ -43,7 +43,7 @@ public class ConversationTitleService {
         String title = value.strip().lines().filter(line -> !line.isBlank()).findFirst().orElse("").strip();
         title = title.replaceFirst("^(?:标题|Title)\\s*[:：]\\s*", "")
                 .replaceAll("^[\\s\"'“”‘’`#]+|[\\s\"'“”‘’`]+$", "").strip();
-        return title.codePointCount(0, title.length()) > 40
-                ? title.substring(0, title.offsetByCodePoints(0, 40)) + "…" : title;
+        return title.codePointCount(0, title.length()) > ConversationService.MAX_TITLE_CODEPOINTS
+                ? title.substring(0, title.offsetByCodePoints(0, ConversationService.MAX_TITLE_CODEPOINTS)) + "…" : title;
     }
 }

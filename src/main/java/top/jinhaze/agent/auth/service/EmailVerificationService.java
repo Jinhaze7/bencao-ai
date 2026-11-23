@@ -55,29 +55,26 @@ public class EmailVerificationService {
 
     public void send(String rawEmail) {
         if (sender.isBlank()) {
-            log.error("Business exception: status=SERVICE_UNAVAILABLE, message=注册邮件尚未配置，请联系系统管理员");
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "注册邮件尚未配置，请联系系统管理员");
+            throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "注册邮件尚未配置，请联系系统管理员");
         }
         String email = UserService.normalizeEmail(rawEmail);
         String key = codeKey(email);
-        String cooldown = "scope:register:cooldown:" + email;
+        String cooldown = "herbal:register:cooldown:" + email;
         if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(cooldown, "1", Duration.ofSeconds(60)))) {
-            log.warn("Business exception: status=TOO_MANY_REQUESTS, message=验证码发送过于频繁，请60秒后重试");
-            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "验证码发送过于频繁，请60秒后重试");
+            throw ApiException.of(log, HttpStatus.TOO_MANY_REQUESTS, "验证码发送过于频繁，请60秒后重试");
         }
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         redis.execute(SAVE, List.of(key), digest(email, code));
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(sender);
         message.setTo(email);
-        message.setSubject("Scope 注册验证码");
+        message.setSubject("本草AI 注册验证码");
         message.setText("你的注册验证码是：" + code + "\n验证码5分钟内有效，请勿向他人泄露。\n如非本人操作，请忽略此邮件。");
         try {
             mail.send(message);
         } catch (MailException exception) {
-            log.error("验证码邮件发送失败，请检查 SMTP 主机、端口、加密方式和授权码配置", exception);
             redis.delete(List.of(key, cooldown));
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "验证码邮件发送失败，请稍后重试");
+            throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "验证码邮件发送失败，请稍后重试", exception);
         }
     }
 
@@ -85,13 +82,12 @@ public class EmailVerificationService {
         String email = UserService.normalizeEmail(rawEmail);
         Long result = redis.execute(VERIFY, List.of(codeKey(email)), digest(email, code));
         if (!Long.valueOf(1).equals(result)) {
-            log.warn("Business exception: status=BAD_REQUEST, message=验证码不正确、已失效或尝试次数过多");
-            throw new ApiException(HttpStatus.BAD_REQUEST, "验证码不正确、已失效或尝试次数过多");
+            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "验证码不正确、已失效或尝试次数过多");
         }
     }
 
     private static String codeKey(String email) {
-        return "scope:register:code:" + email;
+        return "herbal:register:code:" + email;
     }
 
     private static String digest(String email, String code) {

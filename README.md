@@ -1,4 +1,4 @@
-# Scope 问答系统
+# 本草AI 问答系统
 
 Java 21 + Spring Boot 3.4.8 + AgentScope Java 2.0.5 + **Sa-Token 1.39.0**。
 MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用户信息和注册验证码。
@@ -34,23 +34,28 @@ MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用�
 
 需要 JDK 21、Maven，以及 MySQL 8.0.16及以上、Redis。项目自带的 Docker Compose 使用 MySQL 8.4 和 Redis 7.4；也可以连接现有服务。
 
-1. 复制配置，并编辑实际的数据库、SMTP和模型密钥：
+1. 复制配置模板，并编辑实际的数据库、SMTP和模型密钥：
 
    ```powershell
    Copy-Item .env.example .env
    ```
 
-2. 已安装 Docker 时，在项目目录执行：
+2. Spring Boot 不会自动加载 `.env`，直接运行 `mvn spring-boot:run` 或 `java -jar` 前，需要在当前 PowerShell 进程显式设置所需环境变量，例如：
 
    ```powershell
-   .\start.ps1 -StartServices
+   $env:DB_URL = "jdbc:mysql://127.0.0.1:3306/bishe?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC"
+   $env:DB_USERNAME = "scope"
+   $env:DB_PASSWORD = "你的数据库密码"
+   mvn spring-boot:run
    ```
 
-   已有 MySQL 和 Redis 时，先创建应用配置所指向的数据库（字符集 `utf8mb4`），授予应用用户读写权限，再执行：
+   已安装 Docker 时，也可以先用 Compose 启动依赖（MySQL、Redis、pgvector），再按上一步设置环境变量后启动应用：
 
    ```powershell
-   .\start.ps1
+   docker compose up -d
    ```
+
+   已有 MySQL 和 Redis 时，先创建应用配置所指向的数据库（字符集 `utf8mb4`），授予应用用户读写权限，再按上一步设置环境变量后启动应用。
 
 3. 应用启动不会检查、创建或迁移数据库表。首次使用空数据库时，在Navicat等MySQL客户端中选中与应用 `DB_URL` 相同的数据库，使用有建表权限的账号手动执行 [sql/init_schema.sql](sql/init_schema.sql)；已有完整业务表时跳过建表脚本。需要初始化超级管理员时，再手动执行 [sql/init_super_admin.sql](sql/init_super_admin.sql)。两个脚本均不会随应用启动运行。
 
@@ -64,8 +69,7 @@ MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用�
 
    浏览器访问 <http://127.0.0.1:5173>，前端代理 `/api` 请求到后端 `http://127.0.0.1:8080`。8080 是接口端口，不提供网页。脚本默认的超级管理员邮箱为 `admin@example.com`，密码为 `ScopeAdmin!2026`。可以在执行前修改SQL顶部的用户名、邮箱和BCrypt密码哈希；密码哈希不能直接替换为明文。普通用户在页面通过邮箱验证码注册。
 
-`start.ps1` 读取项目 `.env` 并设置当前进程环境变量，不执行其中的内容。`.env` 已被 Git 忽略。
-直接执行 `mvn spring-boot:run` 或 `java -jar` 时，需要自行设置环境变量；Spring Boot 不会自动加载 `.env`。
+`.env` 已被 Git 忽略，Spring Boot 也不会自动加载它；直接执行 `mvn spring-boot:run` 或 `java -jar` 时，需在启动进程里自行设置所需环境变量。
 
 Docker数据通过命名卷保存，普通停止或重启不会清空账号和历史。默认只将3306和6379映射到本机。
 
@@ -73,7 +77,7 @@ Docker数据通过命名卷保存，普通停止或重启不会清空账号和�
 
 | 环境变量 | 默认值 / 用途 |
 | --- | --- |
-| `DB_URL` | `jdbc:mysql://127.0.0.1:3306/scope?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC` |
+| `DB_URL` | `jdbc:mysql://127.0.0.1:3306/bishe?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC` |
 | `DB_USERNAME` | `scope` |
 | `DB_PASSWORD` | 数据库密码，需配置 |
 | `MYSQL_ROOT_PASSWORD` | Compose首次初始化MySQL需要，应用不使用root账号 |
@@ -108,7 +112,7 @@ SMTP未配置时，系统仍可供已有账号登录，发送注册验证码返�
 
 ## HTTP接口
 
-所有 `/api/**` 写请求都需要请求头 `X-Requested-With: XMLHttpRequest`，请求体使用JSON；网页已自动携带。
+仅知识文档上传（`RagController`）、图片上传（`ImageUploadController`）和头像更新（`UserAvatarController`）的写接口校验请求头 `X-Requested-With: XMLHttpRequest`；Auth 与 Chat 的写接口依赖同源 Cookie 与登录态，不校验该头。请求体统一使用 JSON，网页写请求已自动携带。
 这用于同源Cookie请求的CSRF保护，项目不开放跨域。登录后客户端继续携带 `SESSION` Cookie，不通过URL或请求体传递登录凭证。
 
 | 方法 | 路径 | 请求 / 用途 |
@@ -161,7 +165,7 @@ mvn clean test
 mvn package
 ```
 
-上线分别部署 `frontend/dist/` 和 `target/agentscope-qa-demo-0.0.1-SNAPSHOT.jar`。首次从旧版合并部署迁移时运行 `mvn clean package`，清除 `target/classes/static` 旧缓存。前端不再写入或重新生成 `src/main/resources/static/`。详见 [frontend/README.md](frontend/README.md)。
+上线分别部署 `frontend/dist/` 和 `target/herbal-agent-0.0.1-SNAPSHOT.jar`。首次从旧版合并部署迁移时运行 `mvn clean package`，清除 `target/classes/static` 旧缓存。前端不再写入或重新生成 `src/main/resources/static/`。详见 [frontend/README.md](frontend/README.md)。
 
 接口集成测试使用H2的MySQL模式执行适配后的生产建表SQL，使用Sa-Token官方内存DAO替代Redis，模型与邮件验证码服务使用测试替身，不调用外部模型或发送邮件。
 覆盖空用户表启动不自动创建超级管理员、手动初始化SQL及重复执行、注册角色限制、邮箱登录、Cookie与注销、重新登录更换凭证、角色隔离、唯一超管、对话归属、退出后历史保留、上下文裁剪、失败回滚及旧登录态失效。

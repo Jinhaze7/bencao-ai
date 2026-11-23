@@ -27,8 +27,7 @@ public class ImageUploadController {
     public ImageUploadService.UploadedImage upload(@RequestPart("file") MultipartFile file,
             @RequestHeader(value = "X-Requested-With", required = false) String requestedWith) {
         if (!"XMLHttpRequest".equals(requestedWith)) {
-            log.warn("Business exception: status=FORBIDDEN, message=请通过本站上传图片");
-            throw new ApiException(HttpStatus.FORBIDDEN, "请通过本站上传图片");
+            throw ApiException.of(log, HttpStatus.FORBIDDEN, "请通过本站上传图片");
         }
         return images.upload(file);
     }

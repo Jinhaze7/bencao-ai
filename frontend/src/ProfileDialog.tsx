@@ -4,7 +4,6 @@ import { MailOutlined, UploadOutlined, UserOutlined } from '@ant-design/icons';
 import { ApiError, errorMessage, request, uploadAvatar } from './api';
 import type { SessionUser } from './types';
 import UserAvatar from './UserAvatar';
-import './ProfileDialog.css';
 
 export default function ProfileDialog({ open, user, onClose, onSuccess, onAvatarChange, onSessionExpired }: {
   open: boolean;

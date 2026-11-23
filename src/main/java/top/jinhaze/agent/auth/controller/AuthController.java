@@ -1,8 +1,6 @@
 package top.jinhaze.agent.auth.controller;
 
 import lombok.RequiredArgsConstructor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import cn.dev33.satoken.stp.StpUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -19,8 +17,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import top.jinhaze.agent.auth.service.EmailVerificationService;
 import top.jinhaze.agent.auth.service.LoginSessionService;
-import top.jinhaze.agent.common.ApiException;
-import top.jinhaze.agent.user.mapper.UserMapper;
 import top.jinhaze.agent.user.model.SessionUser;
 import top.jinhaze.agent.user.service.UserService;
 
@@ -28,9 +24,7 @@ import top.jinhaze.agent.user.service.UserService;
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
-    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
     private final UserService users;
-    private final UserMapper accounts;
     private final EmailVerificationService verification;
     private final LoginSessionService sessions;
 
@@ -65,10 +59,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public SessionUser register(@Valid @RequestBody RegisterRequest request) {
         UserService.validatePassword(request.password());
-        if (accounts.findByEmail(UserService.normalizeEmail(request.email())).isPresent()) {
-            log.warn("Business exception: status=CONFLICT, message=该邮箱已被使用");
-            throw new ApiException(HttpStatus.CONFLICT, "该邮箱已被使用");
-        }
+        users.assertEmailAvailable(request.email());
         verification.verifyAndConsume(request.email(), request.code());
         return users.createRegularUser(request.username(), request.email(), request.password());
     }

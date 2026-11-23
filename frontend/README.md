@@ -1,6 +1,6 @@
-# Scope 前端
+# 本草AI 前端
 
-React + TypeScript + Vite，使用 Ant Design X 的 Conversations、Bubble.List、Sender、Welcome 和 Prompts，以及 Ant Design 登录表单和管理表单。AI 回复由 XMarkdown 渲染，支持标题、强调、列表、引用、代码块和 GFM 表格；用户输入按纯文本显示。
+React + TypeScript + Vite，使用 Ant Design X 的 Conversations、Bubble.List、Sender 和 Welcome，以及 Ant Design 登录表单和管理表单。AI 回复由 XMarkdown 渲染，支持标题、强调、列表、引用、代码块和 GFM 表格；用户输入按纯文本显示。
 
 ## 开发
 
@@ -41,14 +41,14 @@ npm.cmd run build
 - 保留品牌 SVG、用户人像 SVG、AI 机器人 SVG；窄屏会话列表使用抽屉。
 - 邮箱验证码注册、登录、注销；普通用户会话创建、切换、删除和历史加载。
 - 超级管理员保留创建普通管理员入口；两种管理员均可在「知识库文档」上传、查看和删除 TXT / Markdown 文档，向量化后用于 AgentScope 问答前的 RAG 召回。配置与部署说明见 [RAG 模块](../docs/rag.md)。
-- 后端目前返回完整回答，前端显示等待状态，不模拟逐字流式回复。
+- 后端以 SSE 逐字返回回答，前端边接收边流式渲染：`src/api.ts` 的 `streamReply` 解析 `delta` / `done` / `error` 事件，`App` 在 `delta` 到达时增量更新消息；等待首个片段期间显示等待状态。
 - Markdown 禁止执行原始 HTML，限制链接和图片协议，宽表格与代码块局部滚动。
 - 模型失败时恢复问题输入，不将未成功的问答显示为已保存。
 - 数据库、Redis、SMTP 和模型密钥仍按根目录 README 配置，不进入前端包。
 
 ## 本次验证
 
-TypeScript 检查、Vite 生产构建、Maven 打包及现有 12 项后端集成测试通过。Chrome 使用模拟接口验证登录、历史加载、新建与发送、切换、确认删除、退出、发送失败恢复、Markdown 安全处理，以及 1440px / 390px 排版。模拟接口测试不等同于真实数据库、邮件及模型联调。
+TypeScript 检查、Vite 生产构建、Maven 打包及现有 47 项后端测试（分布于 14 个测试类）通过；其中 `PgVectorDatabaseTest` 需设置 `RAG_TEST_DB_URL` 环境变量才会执行。Chrome 使用模拟接口验证登录、历史加载、新建与发送、切换、确认删除、退出、发送失败恢复、Markdown 安全处理，以及 1440px / 390px 排版。模拟接口测试不等同于真实数据库、邮件及模型联调。
 
 前后端分离后再次通过 `mvn clean package`，并检查 JAR 中不含网页资源、旧 `target/classes/static` 已清除。Vite dev/preview 均已用独立模拟 API 服务验证静态文件加载、代理目标覆盖、登录 Cookie 往返、自定义请求头，以及 401/403/404 状态不被首页替代；前端构建没有重新生成后端 `static`。本机未安装 Nginx，生产示例需在部署环境执行 `nginx -t` 并联调。
 

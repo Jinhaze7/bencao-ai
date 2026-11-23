@@ -1,6 +1,6 @@
 package top.jinhaze.agent.chat.service;
 
-import top.jinhaze.agent.chat.exception.ChatException;
+import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.config.AgentProperties;
 import top.jinhaze.agent.rag.RagService;
 import io.agentscope.core.ReActAgent;
@@ -57,8 +57,7 @@ public class ChatService {
     private String generate(List<Msg> messages, String systemPrompt, Consumer<String> onDelta,
                             String operation) {
         if (!properties.configured()) {
-            log.warn("未配置模型 API Key，未发起模型请求");
-            throw new ChatException(HttpStatus.SERVICE_UNAVAILABLE,
+            throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE,
                     "尚未配置模型 API Key，请设置 AGENT_API_KEY 环境变量后重启服务。");
         }
 
@@ -87,19 +86,18 @@ public class ChatService {
                     }).then();
             completion
                     .timeout(properties.timeout())
-                    .onErrorMap(TimeoutException.class, exception -> new ChatException(
+                    .onErrorMap(TimeoutException.class, exception -> new ApiException(
                             HttpStatus.GATEWAY_TIMEOUT, "模型响应超时，请稍后重试。", exception))
                     .block();
             Msg response = result.get();
             if (response == null || response.getTextContent() == null
                     || response.getTextContent().isBlank()) {
-                log.warn("模型返回内容为空：operation={}, model={}", operation, properties.model());
-                throw new ChatException(HttpStatus.BAD_GATEWAY, "模型未返回有效文本，请重试或更换模型。");
+                throw ApiException.of(log, HttpStatus.BAD_GATEWAY, "模型未返回有效文本，请重试或更换模型。");
             }
             log.info("模型调用成功：operation={}, model={}, elapsedMs={}",
                     operation, properties.model(), elapsedMillis(startedAt));
             return response.getTextContent();
-        } catch (ChatException exception) {
+        } catch (ApiException exception) {
             logFailure(exception, startedAt, operation);
             throw exception;
         } catch (RuntimeException exception) {
@@ -107,10 +105,10 @@ public class ChatService {
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
                 if (cause instanceof TimeoutException || cause instanceof SocketTimeoutException
                         || cause instanceof HttpTimeoutException) {
-                    throw new ChatException(HttpStatus.GATEWAY_TIMEOUT, "模型响应超时，请稍后重试。", exception);
+                    throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "模型响应超时，请稍后重试。", exception);
                 }
             }
-            throw new ChatException(HttpStatus.BAD_GATEWAY,
+            throw new ApiException(HttpStatus.BAD_GATEWAY,
                     "模型调用失败，请检查 API Key、模型名称和 Base URL，或稍后重试。", exception);
         }
     }

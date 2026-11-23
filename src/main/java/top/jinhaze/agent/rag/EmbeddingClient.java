@@ -14,6 +14,7 @@ import top.jinhaze.agent.common.ApiException;
 /** OpenAI-compatible embedding endpoint, independently configured from the chat model. */
 @Component
 public class EmbeddingClient {
+    private static final int BATCH_SIZE = 16;
     private final RagProperties properties;
     private final RestClient client;
 
@@ -31,8 +32,8 @@ public class EmbeddingClient {
         }
         List<List<Double>> result = new ArrayList<>();
         try {
-            for (int start = 0; start < texts.size(); start += 16) {
-                var batch = texts.subList(start, Math.min(start + 16, texts.size()));
+            for (int start = 0; start < texts.size(); start += BATCH_SIZE) {
+                var batch = texts.subList(start, Math.min(start + BATCH_SIZE, texts.size()));
                 JsonNode response = client.post()
                         .uri(properties.baseUrl().replaceAll("/+$", "") + "/embeddings")
                         .headers(headers -> headers.setBearerAuth(properties.apiKey()))

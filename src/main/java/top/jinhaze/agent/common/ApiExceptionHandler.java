@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
-import top.jinhaze.agent.chat.exception.ChatException;
 import cn.dev33.satoken.exception.NotLoginException;
 import cn.dev33.satoken.exception.NotRoleException;
 import cn.dev33.satoken.exception.NotPermissionException;
@@ -45,11 +44,6 @@ public class ApiExceptionHandler {
                 .body(new ApiError("数据服务暂时不可用，请稍后重试"));
     }
 
-    @ExceptionHandler(ChatException.class)
-    public ResponseEntity<ApiError> handleChat(ChatException exception) {
-        return ResponseEntity.status(exception.status()).body(new ApiError(exception.getMessage()));
-    }
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(MethodArgumentNotValidException exception) {
         String message = exception.getBindingResult().getFieldErrors().stream()
@@ -73,7 +67,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler({MultipartException.class, MissingServletRequestPartException.class})
     public ResponseEntity<ApiError> handleMultipart(Exception exception) {
         log.warn("图片上传请求格式不正确：type={}", exception.getClass().getSimpleName());
-        return ResponseEntity.badRequest().body(new ApiError("请使用 file 字段上传有效的图片文件"));
+        return ResponseEntity.badRequest().body(new ApiError("请使用 file 字段上传有效的文件"));
     }
 
     public record ApiError(String message) {}

@@ -36,10 +36,15 @@ public class UserService {
         boolean matches = password.getBytes(StandardCharsets.UTF_8).length <= 72
                 && BCrypt.checkpw(password, user == null ? dummyHash : user.passwordHash());
         if (user == null || !matches || user.status() != 0) {
-            log.warn("Business exception: status=UNAUTHORIZED, message=邮箱或密码不正确，或账号已被禁用");
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "邮箱或密码不正确，或账号已被禁用");
+            throw ApiException.of(log, HttpStatus.UNAUTHORIZED, "邮箱或密码不正确，或账号已被禁用");
         }
         return user.sessionUser();
+    }
+
+    public void assertEmailAvailable(String email) {
+        if (users.findByEmail(normalizeEmail(email)).isPresent()) {
+            throw ApiException.of(log, HttpStatus.CONFLICT, "该邮箱已被使用");
+        }
     }
 
     public SessionUser createRegularUser(String username, String email, String password) {
@@ -52,12 +57,10 @@ public class UserService {
 
     public SessionUser updateUsername(long userId, String username) {
         if (username == null || username.isBlank() || username.length() > 64) {
-            log.warn("Business exception: status=BAD_REQUEST, message=名字不能为空，且最多64个字符");
-            throw new ApiException(HttpStatus.BAD_REQUEST, "名字不能为空，且最多64个字符");
+            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "名字不能为空，且最多64个字符");
         }
         if (!users.updateUsername(userId, username.strip())) {
-            log.warn("Business exception: status=UNAUTHORIZED, message=账号不存在或已被禁用，请重新登录");
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录");
+            throw ApiException.of(log, HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录");
         }
         SessionUser current = sessions.requestUser();
         return new SessionUser(userId, username.strip(), current.email(), current.role(), current.avatarUrl());
@@ -69,16 +72,14 @@ public class UserService {
             return users.create(username.strip(), normalizeEmail(email), BCrypt.hashpw(password), role)
                     .sessionUser();
         } catch (DuplicateKeyException exception) {
-            log.warn("Business exception: status=CONFLICT, message=该邮箱已被使用");
-            throw new ApiException(HttpStatus.CONFLICT, "该邮箱已被使用");
+            throw ApiException.of(log, HttpStatus.CONFLICT, "该邮箱已被使用");
         }
     }
 
     public static void validatePassword(String password) {
         if (password == null || password.length() < 8 || password.isBlank()
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            log.warn("Business exception: status=BAD_REQUEST, message=密码至少8个字符，UTF-8编码后最多72字节");
-            throw new ApiException(HttpStatus.BAD_REQUEST, "密码至少8个字符，UTF-8编码后最多72字节");
+            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "密码至少8个字符，UTF-8编码后最多72字节");
         }
     }
 }

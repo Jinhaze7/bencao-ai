@@ -7,7 +7,7 @@
 图床后台需开启 API 上传，并创建有效的上传 Token。后端配置示例：
 
 ```dotenv
-EASYIMAGE_UPLOAD_URL=http://155.103.159.84:40061/api/index.php
+EASYIMAGE_UPLOAD_URL=http://127.0.0.1:40061/api/index.php
 EASYIMAGE_TOKEN=填写图床的上传Token
 EASYIMAGE_TIMEOUT=30s
 ```

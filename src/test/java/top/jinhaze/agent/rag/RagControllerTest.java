@@ -20,6 +20,6 @@ class RagControllerTest {
         mvc.perform(multipart("/api/admin/knowledge/documents").file(file).header("X-Requested-With", "XMLHttpRequest"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.chunks").value(1)).andExpect(jsonPath("$.vector").doesNotExist());
         mvc.perform(multipart("/api/admin/knowledge/documents").header("X-Requested-With", "XMLHttpRequest"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("请使用 file 字段上传知识文档"));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("请使用 file 字段上传有效的文件"));
     }
 }

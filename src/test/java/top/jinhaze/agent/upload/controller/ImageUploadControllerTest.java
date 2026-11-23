@@ -46,7 +46,8 @@ class ImageUploadControllerTest {
     @Test
     void missingFileReturnsConsistentBadRequest() throws Exception {
         mvc.perform(multipart("/api/uploads/images").header("X-Requested-With", "XMLHttpRequest"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").isString());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("请使用 file 字段上传有效的文件"));
         verifyNoInteractions(images);
     }
 

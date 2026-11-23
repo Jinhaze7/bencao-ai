@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
-import top.jinhaze.agent.chat.exception.ChatException;
 import top.jinhaze.agent.chat.service.ChatService;
 import top.jinhaze.agent.chat.service.ConversationEvents;
 import top.jinhaze.agent.chat.service.ConversationService;
@@ -42,6 +41,8 @@ import top.jinhaze.agent.common.ApiException;
 @SaCheckRole("0")
 @RequiredArgsConstructor
 public class ChatController {
+    static final int MAX_QUESTION_LENGTH = 4000;
+    private static final int PAGE_SIZE = 20;
     private final ChatService chat;
     private final ConversationService conversations;
     private final AgentProperties properties;
@@ -69,7 +70,7 @@ public class ChatController {
      */
     @GetMapping("/conversations")
     public ConversationService.ConversationPage list(@RequestParam(name = "cursor", required = false) String cursor) {
-        return conversations.page(StpUtil.getLoginIdAsLong(), cursor, 20);
+        return conversations.page(StpUtil.getLoginIdAsLong(), cursor, PAGE_SIZE);
     }
 
     /**
@@ -130,9 +131,8 @@ public class ChatController {
                 conversations.appendTurn(id, userId, context.lastSeq(), question, reply);
                 send(output, "done", new ChatResponse(reply));
             } catch (RuntimeException exception) {
-                int status = exception instanceof ChatException failure ? failure.status().value()
-                        : exception instanceof ApiException failure ? failure.status().value() : 500;
-                String message = exception instanceof ChatException || exception instanceof ApiException
+                int status = exception instanceof ApiException failure ? failure.status().value() : 500;
+                String message = exception instanceof ApiException
                         ? exception.getMessage() : "回答生成或保存失败，请稍后重试。";
                 send(output, "error", new StreamError(status, message));
             }
@@ -162,7 +162,7 @@ public class ChatController {
     }
 
     public record ChatRequest(@NotBlank(message = "问题不能为空")
-            @Size(max = 4000, message = "问题最多4000个字符") String message) {}
+            @Size(max = MAX_QUESTION_LENGTH, message = "问题最多4000个字符") String message) {}
     public record ChatResponse(String reply) {}
     public record StreamDelta(String delta) {}
     public record StreamError(int status, String message) {}

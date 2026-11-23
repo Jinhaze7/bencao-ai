@@ -17,6 +17,8 @@ import top.jinhaze.agent.common.ApiException;
 /** RAG orchestration backed by PostgreSQL/pgvector persistence and cosine search. */
 @Service
 public class RagService {
+    private static final long MAX_FILE_SIZE_BYTES = 1024 * 1024;
+    private static final int MAX_CHUNKS = 256;
     public record Chunk(int number, String text, List<Double> vector) {}
     public record DocumentInfo(String id, String name, int chunks) {}
     public record Hit(String documentId, String source, int chunk, double score, String text) {}
@@ -37,7 +39,7 @@ public class RagService {
     public DocumentInfo upload(MultipartFile file) {
         requireEnabled();
         if (file.isEmpty()) throw new ApiException(HttpStatus.BAD_REQUEST, "请选择非空的知识文档");
-        if (file.getSize() > 1024 * 1024) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "知识文档不能超过 1 MB");
+        if (file.getSize() > MAX_FILE_SIZE_BYTES) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "知识文档不能超过 1 MB");
         String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().replace('\\', '/');
         name = name.substring(name.lastIndexOf('/') + 1);
         if (name.length() > 200 || !name.toLowerCase(Locale.ROOT).matches(".+\\.(txt|md)")) {
@@ -54,7 +56,7 @@ public class RagService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "文档必须包含有效文本");
         }
         List<String> texts = split(content);
-        if (texts.size() > 256) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "单个文档最多允许 256 个分块，请拆分文档");
+        if (texts.size() > MAX_CHUNKS) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "单个文档最多允许 256 个分块，请拆分文档");
         var vectors = embeddings.embed(texts);
         List<Chunk> chunks = new ArrayList<>();
         for (int i = 0; i < texts.size(); i++) chunks.add(new Chunk(i + 1, texts.get(i), vectors.get(i)));
@@ -71,8 +73,10 @@ public class RagService {
             if (end < text.length() && Character.isHighSurrogate(text.charAt(end - 1))) end--;
             result.add(text.substring(start, end));
             if (end == text.length()) break;
-            start = end - properties.chunkOverlap();
-            if (Character.isLowSurrogate(text.charAt(start))) start++;
+            int next = end - properties.chunkOverlap();
+            if (next <= start) next = end;
+            if (next < text.length() && Character.isLowSurrogate(text.charAt(next))) next++;
+            start = next;
         }
         return List.copyOf(result);
     }

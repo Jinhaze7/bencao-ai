@@ -21,6 +21,7 @@ import top.jinhaze.agent.common.ApiException;
 
 @Service
 public class ConversationService {
+    public static final int MAX_TITLE_CODEPOINTS = 40;
     private static final Logger log = LoggerFactory.getLogger(ConversationService.class);
     private final ChatConversationMapper conversations;
     private final ChatMessageMapper messages;
@@ -67,8 +68,7 @@ public class ConversationService {
             if (separator <= 0) throw new IllegalArgumentException("malformed cursor");
             return new Cursor(LocalDateTime.parse(raw.substring(0, separator)), Long.parseLong(raw.substring(separator + 1)));
         } catch (RuntimeException e) {
-            log.warn("Business exception: status=BAD_REQUEST, message=对话列表分页参数无效");
-            throw new ApiException(HttpStatus.BAD_REQUEST, "对话列表分页参数无效");
+            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "对话列表分页参数无效");
         }
     }
 
@@ -106,8 +106,7 @@ public class ConversationService {
     public void appendTurn(long id, long userId, int expectedSeq, String question, String answer) {
         requireOwned(id, userId, true);
         if (messages.maxSeqNo(id) != expectedSeq) {
-            log.warn("Business exception: status=CONFLICT, message=这段对话已被其他请求更新，请重新打开对话后再试");
-            throw new ApiException(HttpStatus.CONFLICT, "这段对话已被其他请求更新，请重新打开对话后再试");
+            throw ApiException.of(log, HttpStatus.CONFLICT, "这段对话已被其他请求更新，请重新打开对话后再试");
         }
         ChatMessage userMessage = new ChatMessage();
         userMessage.setConversationId(id);
@@ -123,8 +122,8 @@ public class ConversationService {
         assistantMessage.setContent(answer);
         messages.insert(assistantMessage);
 
-        String title = question.codePointCount(0, question.length()) > 40
-                ? question.substring(0, question.offsetByCodePoints(0, 40)) + "…" : question;
+        String title = question.codePointCount(0, question.length()) > MAX_TITLE_CODEPOINTS
+                ? question.substring(0, question.offsetByCodePoints(0, MAX_TITLE_CODEPOINTS)) + "…" : question;
         conversations.touchTitle(id, userId, expectedSeq, title);
         if (expectedSeq == 0) {
             // 只有首轮成功提交后才异步生成标题，回滚或并发冲突均不会触发。
@@ -155,8 +154,7 @@ public class ConversationService {
         }
         ChatConversation conversation = conversations.selectOne(query);
         if (conversation == null) {
-            log.warn("Business exception: status=NOT_FOUND, message=对话不存在或无权访问");
-            throw new ApiException(HttpStatus.NOT_FOUND, "对话不存在或无权访问");
+            throw ApiException.of(log, HttpStatus.NOT_FOUND, "对话不存在或无权访问");
         }
         return toConversation(conversation);
     }

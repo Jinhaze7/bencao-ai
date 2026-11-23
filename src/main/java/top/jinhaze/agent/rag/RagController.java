@@ -39,10 +39,4 @@ public class RagController {
     private void checkHeader(String value) {
         if (!"XMLHttpRequest".equals(value)) throw new ApiException(HttpStatus.FORBIDDEN, "请通过本站管理知识文档");
     }
-
-    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public java.util.Map<String, String> missingFile() {
-        return java.util.Map.of("message", "请使用 file 字段上传知识文档");
-    }
 }

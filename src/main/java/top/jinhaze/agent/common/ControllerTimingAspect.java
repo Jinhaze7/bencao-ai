@@ -22,19 +22,13 @@ public class ControllerTimingAspect {
             + "@within(org.springframework.stereotype.Controller))")
     public Object logDuration(ProceedingJoinPoint joinPoint) throws Throwable {
         long startedAt = System.nanoTime();
-        String outcome = "success";
-        String exceptionType = "none";
         try {
             log.info("Controller 调用开始：method={}", joinPoint.getSignature().toShortString());
             return joinPoint.proceed();
-        } catch (Throwable exception) {
-            outcome = "failure";
-            exceptionType = exception.getClass().getSimpleName();
-            throw exception;
         } finally {
-            log.info("Controller 调用结束：method={}, outcome={}, elapsedMs={}ms, exceptionType={}",
-                    joinPoint.getSignature().toShortString(), outcome,
-                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt), exceptionType);
+            log.info("Controller 调用结束：method={}, elapsedMs={}ms",
+                    joinPoint.getSignature().toShortString(),
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt));
         }
     }
 }

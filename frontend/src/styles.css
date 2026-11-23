@@ -11,6 +11,9 @@
 @media(max-width:380px){.topbar{padding-inline:13px}.conversation-title{max-width:135px}.conversation{padding-inline:15px}.composer-area{padding-inline:15px}.welcome-card .ant-welcome-title{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
+.profile-avatar{display:flex;flex-direction:column;align-items:center;gap:12px;margin:24px 0}.profile-avatar img{display:block;border-radius:16px;object-fit:cover}
+.profile-email,.profile-email *{cursor:not-allowed!important;caret-color:transparent;user-select:none}.profile-email input{pointer-events:none}
+
 .message-list .assistant-bubble{width:100%}.message-list .assistant-bubble .ant-bubble-body{flex:1}.welcome-card .ant-welcome-icon{margin-bottom:8px}
 
 .message-list .ant-bubble.assistant-bubble.ant-bubble-start{padding-inline-end:0}

@@ -17,7 +17,7 @@ services:
   mysql:
     image: mysql:8.4
     environment:
-      MYSQL_DATABASE: scope
+      MYSQL_DATABASE: bishe
       MYSQL_USER: scope
       MYSQL_PASSWORD: ${DB_PASSWORD:?请先在.env设置DB_PASSWORD}
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先在.env设置MYSQL_ROOT_PASSWORD}

@@ -28,8 +28,7 @@ public class LoginInterceptor extends SaInterceptor {
                         if (account.isEmpty() || account.get().status() != 0 || cached == null
                                 || account.get().role() != cached.role()) {
                             StpUtil.logout(StpUtil.getLoginId());
-                            log.warn("Business exception: status=UNAUTHORIZED, message=账号状态或权限已变更，请重新登录");
-                            throw new ApiException(HttpStatus.UNAUTHORIZED, "账号状态或权限已变更，请重新登录");
+                            throw ApiException.of(log, HttpStatus.UNAUTHORIZED, "账号状态或权限已变更，请重新登录");
                         }
                         sessions.bindRequestUser(account.get().sessionUser());
                         // 同时延长Token映射、登录Session和Token Session，按活动续期30分钟。
