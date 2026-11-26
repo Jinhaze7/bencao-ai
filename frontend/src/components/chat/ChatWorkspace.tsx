@@ -26,7 +26,7 @@ const ChatWorkspace = forwardRef<ChatWorkspaceHandle, {
   const composerRef = useRef<HTMLDivElement>(null);
   const composerStartBounds = useRef<DOMRect | null>(null);
   const composerAnimation = useRef<Animation | null>(null);
-  const emptyChat = !initializing && !workspaceLoading && !loadingConversation && messages.length === 0;
+  const emptyChat = messages.length === 0;
 
   useImperativeHandle(ref, () => ({
     captureStartBounds: () => { composerStartBounds.current = composerRef.current?.getBoundingClientRect() ?? null; },
@@ -63,7 +63,7 @@ const ChatWorkspace = forwardRef<ChatWorkspaceHandle, {
   }, [emptyChat]);
 
   return <div className={`chat-workspace${emptyChat ? ' is-empty' : ''}`}>
-    <ChatMessages user={user} initializing={initializing} workspaceLoading={workspaceLoading} loadingConversation={loadingConversation} messages={messages} sending={sending} />
+    <ChatMessages user={user} messages={messages} sending={sending} />
     <Composer composerRef={composerRef} senderRef={senderRef} notice={notice} configuration={configuration} draft={draft} disabled={initializing || workspaceLoading || loadingConversation} sending={sending} user={user} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onNoticeClose={onNoticeClose} />
   </div>;
 });

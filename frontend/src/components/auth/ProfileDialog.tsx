@@ -87,7 +87,7 @@ export default function ProfileDialog({ open, user, onClose, onSuccess, onSessio
         </Button>
       </Upload>
       <Typography.Text type="secondary" style={{ fontSize: 12, textAlign: 'center' }}>
-        PNG、JPEG、GIF、WebP，最大 10 MB，保存修改后生效
+        PNG、JPEG、GIF、WebP，最大 10 MB
       </Typography.Text>
     </div>
     {error && <Alert type="error" showIcon title={error} className="auth-error" />}

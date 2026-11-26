@@ -27,7 +27,6 @@ mvn.cmd spring-boot:run "-Dspring-boot.run.arguments=--spring.config.import=opti
 ```text
 POST /api/uploads/images
 Cookie: SESSION=当前登录凭证
-X-Requested-With: XMLHttpRequest
 Content-Type: multipart/form-data; boundary=由客户端生成
 ```
 

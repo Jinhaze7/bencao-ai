@@ -19,6 +19,8 @@ export default function Composer({ composerRef, senderRef, notice, configuration
   onSubmit: (value: string) => void;
   onNoticeClose: () => void;
 }) {
+  const footer = <div className="composer-footer"><span>Enter 发送<span className="footer-dot">·</span>Shift + Enter 换行{draft.length > 3500 && <span className={draft.length > 4000 ? 'limit-exceeded' : ''}> · {draft.length}/4000</span>}</span>{configuration?.model && <span>{configuration.model}</span>}</div>;
+
   return <div className="composer-area" ref={composerRef}>
     {notice && <Alert className="chat-notice" type="warning" showIcon title={notice} closable onClose={onNoticeClose} />}
     {!notice && configuration && !configuration.configured && <Alert className="chat-notice" type="info" showIcon title="模型尚未配置，请在服务端配置 API Key 后重启服务。" />}
@@ -35,7 +37,7 @@ export default function Composer({ composerRef, senderRef, notice, configuration
       readOnly={sending}
       loading={sending}
       suffix={(_, { components: { SendButton } }) => sending ? <span className="sending-indicator" role="status" aria-label="正在生成回答"><LoadingOutlined /></span> : <Tooltip title={!user ? '登录后发送' : '发送问题'}><SendButton icon={<ArrowUpOutlined />} disabled={!draft.trim() || draft.length > 4000 || busy} /></Tooltip>}
+      footer={footer}
     />
-    <div className="composer-footer"><span>Enter 发送<span className="footer-dot">·</span>Shift + Enter 换行{draft.length > 3500 && <span className={draft.length > 4000 ? 'limit-exceeded' : ''}> · {draft.length}/4000</span>}</span>{configuration?.model && <span>{configuration.model}</span>}</div>
   </div>;
 }

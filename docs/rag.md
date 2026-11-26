@@ -1,6 +1,6 @@
 # AgentScope + pgvector + 阿里云百炼 Embedding
 
-问答链路：用户最新问题 → 阿里云百炼 Embedding → PostgreSQL / pgvector 余弦相似度 Top-K 召回 → 带来源编号的参考上下文 → AgentScope ReActAgent → 回答。账号和聊天记录继续存放在 MySQL，RAG 使用独立 PostgreSQL 连接池和事务。
+问答链路：用户最新问题 → 阿里云百炼 Embedding → PostgreSQL / pgvector 余弦相似度 Top-K 召回 → 根据 document_id/chunk_number 回 MySQL 读取正文和来源 → 带来源编号的参考上下文 → AgentScope ReActAgent → 回答。账号、聊天记录以及 RAG 文档元数据和分块正文全部存放在 MySQL；PostgreSQL 仅保存向量及其键。
 
 普通回答和 SSE 流式回答都必须先完成检索。历史对话仍由原有数据库加载；检索资料只加入本轮 Agent 的系统上下文，不写入历史消息。异步标题生成不使用 RAG。
 
@@ -27,7 +27,7 @@ Embedding 使用阿里云百炼的 OpenAI-compatible `/embeddings` 接口，和�
 docker compose --env-file .env up -d pgvector
 ```
 
-然后在 PostgreSQL 数据库 `scope_rag` 中手动执行 [sql/init_rag_pgvector.sql](../sql/init_rag_pgvector.sql)，创建 `vector` 扩展、`rag_document` 和 `rag_chunk` 两张表。可通过 Navicat 等客户端执行；扩展安装可能需要管理员权限。应用不会自动建库、建表或执行迁移，也不会改动现有 MySQL 表。
+先在 MySQL 业务库执行 [sql/init_schema.sql](../sql/init_schema.sql)（其中包含 `rag_document` 和 `rag_chunk`），再在 PostgreSQL 数据库 `scope_rag` 中执行 [sql/init_rag_pgvector.sql](../sql/init_rag_pgvector.sql)，创建 `vector` 扩展和只保存向量的 `rag_embedding` 表。可通过 Navicat 等客户端执行；扩展安装可能需要管理员权限。应用不会自动建库、建表或执行迁移，也不会改动现有 MySQL 表。
 
 也可以执行以下 PowerShell 命令（请将 `scope_rag` 替换为实际数据库用户名）：
 
@@ -62,13 +62,13 @@ Get-Content -Raw -Encoding UTF8 sql/init_rag_pgvector.sql | docker compose exec 
 
 当前 Embedding 配置下的知识库为空或没有相关片段时，允许模型继续回答，并提示资料不足；Embedding 或 PostgreSQL 请求失败时返回错误，不静默跳过检索。提示词要求模型用 `[编号]` 和文件名标注参考来源；引用是生成式行为，不保证模型始终遵守。普通用户的问题会发送到所配置的百炼向量模型服务。
 
-文档和分块向量在上传时写入 PostgreSQL，不再保存为本地 JSON，也不在 Java 内存扫描向量。召回使用 pgvector 的 `<=>` 余弦距离操作符，数据库内按距离排序、限制 Top-K 并按分数阈值过滤。默认使用精确检索；初始化 SQL 另附可选 HNSW 索引语句，启用近似索引后需评估带模型过滤条件时的召回率。文档按 Embedding 模型、端点地址和维度隔离检索，管理列表则显示全部文档。切换模型或地址后需重新导入文档；旧文档保留但不会被新配置检索。
+文档元数据和分块正文在上传时写入 MySQL，分块向量写入 PostgreSQL，不再保存为本地 JSON，也不在 Java 内存扫描向量。召回使用 pgvector 的 `<=>` 余弦距离操作符，数据库内按距离排序、限制 Top-K 并按分数阈值过滤。默认使用精确检索；初始化 SQL 另附可选 HNSW 索引语句，启用近似索引后需评估带模型过滤条件时的召回率。文档按 Embedding 模型、端点地址和维度隔离检索，管理列表则显示全部文档。切换模型或地址后需重新导入文档；旧文档保留但不会被新配置检索。
 
 Compose 将 PostgreSQL 数据保存在 `pgvector-data` 命名卷中；生产部署应备份数据库。多个应用实例可以连接同一个 PostgreSQL 数据库。旧版 `data/rag/*.json` 不自动迁移或删除，请保留备份并通过管理页面重新上传源 TXT / Markdown 文档。`RAG_DIRECTORY` 已不再使用。
 
 ## 管理接口
 
-所有接口需要登录，且角色必须为超级管理员 `1` 或普通管理员 `2`。写操作需要 `X-Requested-With: XMLHttpRequest`，沿用 `SESSION` Cookie。
+所有接口需要登录，且角色必须为超级管理员 `1` 或普通管理员 `2`，沿用 `SESSION` Cookie。
 
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Compose 将 PostgreSQL 数据保存在 `pgvector-data` 命名卷中；生产部�
 | POST | `/api/admin/knowledge/documents` | multipart 的 `file` 字段上传，成功 201 |
 | DELETE | `/api/admin/knowledge/documents/{id}` | 删除文档及向量，成功 204 |
 
-文档元数据和所有分块在独立 PostgreSQL 事务中同时提交，分块保存失败会回滚整份文档；Embedding 网络调用在事务之外完成。删除文档由数据库外键级联删除全部分块。
+Embedding 网络调用在事务之外完成。上传先写入 MySQL 文档和正文，再写入 PostgreSQL 向量；向量写入失败会补偿删除 MySQL 文档。删除时分别删除向量和 MySQL 文档，MySQL 外键级联删除全部分块正文。
 
 ## 验证
 
@@ -98,3 +98,4 @@ mvn test '-Dtest=PgVectorDatabaseTest'
 ```
 
 该测试创建并清理独立临时 schema，验证真实距离排序、阈值过滤、模型隔离、重新创建存储对象后的读取及级联删除；未设置 `RAG_TEST_DB_URL` 时明确跳过。部署后仍需使用有效百炼和聊天模型密钥完成一次真实导入与问答联调。
+

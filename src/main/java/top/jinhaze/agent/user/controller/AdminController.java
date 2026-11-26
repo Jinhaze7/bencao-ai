@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.annotation.SaCheckRole;
 import cn.dev33.satoken.annotation.SaMode;
+import cn.dev33.satoken.stp.StpUtil;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -52,7 +53,7 @@ public class AdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @SaCheckRole(value = {"1", "2"}, mode = SaMode.OR)
     public void resetPassword(@PathVariable long id, @Valid @RequestBody ResetPasswordRequest request) {
-        users.resetPassword(id, request.password());
+        users.resetPassword(StpUtil.getLoginIdAsLong(), id, request.password());
     }
 
     public record CreateAdminRequest(

@@ -1,33 +1,25 @@
 package top.jinhaze.agent.upload.controller;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.upload.service.ImageUploadService;
 
 @RestController
 @RequestMapping("/api/uploads")
 @RequiredArgsConstructor
-@Slf4j
 public class ImageUploadController {
     private final ImageUploadService images;
 
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ImageUploadService.UploadedImage upload(@RequestPart("file") MultipartFile file,
-            @RequestHeader(value = "X-Requested-With", required = false) String requestedWith) {
-        if (!"XMLHttpRequest".equals(requestedWith)) {
-            throw ApiException.of(log, HttpStatus.FORBIDDEN, "请通过本站上传图片");
-        }
+    public ImageUploadService.UploadedImage upload(@RequestPart("file") MultipartFile file) {
         return images.upload(file);
     }
 }

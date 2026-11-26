@@ -2,7 +2,6 @@ package top.jinhaze.agent.upload.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
@@ -28,7 +27,6 @@ import top.jinhaze.agent.config.properties.EasyImageProperties;
 @Service
 @Slf4j
 public class ImageUploadService {
-    public static final int MAX_FILE_SIZE = 10 * 1024 * 1024;
     private final EasyImageProperties properties;
     private final RestClient client;
 
@@ -46,20 +44,17 @@ public class ImageUploadService {
             throw ApiException.of(log, HttpStatus.BAD_REQUEST, "请选择图片文件");
         }
         byte[] bytes;
-        try (InputStream input = file.getInputStream()) {
-            bytes = input.readNBytes(MAX_FILE_SIZE + 1);
+        try {
+            bytes = file.getBytes();
         } catch (IOException exception) {
             throw ApiException.of(log, HttpStatus.BAD_REQUEST, "无法读取图片，请重新选择文件");
         }
-        if (bytes.length > MAX_FILE_SIZE) {
-            throw ApiException.of(log, HttpStatus.PAYLOAD_TOO_LARGE, "图片不能超过 10 MB");
-        }
-        ImageFormat format = detectFormat(bytes);
         if (properties.token() == null || properties.token().isBlank()) {
             throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "图片上传尚未配置，请联系系统管理员");
         }
 
         // 文件名及 MIME 由内容签名决定，不信任客户端的扩展名和 Content-Type。
+        ImageFormat format = detectFormat(bytes);
         String storageName = UUID.randomUUID() + "." + format.extension();
         var resource = new ByteArrayResource(bytes) {
             @Override

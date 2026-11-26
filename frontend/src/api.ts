@@ -15,9 +15,6 @@ export async function request<T>(
   const isFormData = options.body instanceof FormData;
   const headers = new Headers({ Accept: 'application/json' });
   if (options.body !== undefined && !isFormData) headers.set('Content-Type', 'application/json');
-  if (!['GET', 'HEAD'].includes(method)) {
-    headers.set('X-Requested-With', 'XMLHttpRequest');
-  }
   const response = await fetch(path, {
     method,
     credentials: 'same-origin',
@@ -69,7 +66,6 @@ export async function streamReply(
     headers: {
       Accept: 'text/event-stream',
       'Content-Type': 'application/json',
-      'X-Requested-With': 'XMLHttpRequest',
     },
     body: JSON.stringify({ message }),
     signal,

@@ -12,7 +12,7 @@
     </parent>
 
     <groupId>top.jinhaze</groupId>
-    <artifactId>herbal-agent</artifactId>
+    <artifactId>bencao-ai</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>本草AI</name>
     <description>基于 Spring Boot 与 AgentScope 的中文问答与知识库（RAG）服务</description>
@@ -30,10 +30,7 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
-        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>

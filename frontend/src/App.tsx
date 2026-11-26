@@ -11,11 +11,13 @@ import Sidebar from './components/layout/Sidebar';
 import SidebarShell from './components/layout/SidebarShell';
 import ChatWorkspace from './components/chat/ChatWorkspace';
 import type { ChatWorkspaceHandle } from './components/chat/ChatWorkspace';
-import { SIDEBAR_STORAGE_KEY, clampSidebarWidth, isAbort, rememberConversation, savedConversation, savedSidebar } from './utils';
+import { SIDEBAR_STORAGE_KEY, clampSidebarWidth, isAbort, savedSidebar } from './utils';
+import { useTheme } from './theme';
 import type { ChatMessage, ChatState, Conversation, ConversationDetail, ConversationPage, SessionUser } from './types';
 
 export default function App() {
   const { message: toast, modal } = AntApp.useApp();
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
@@ -100,8 +102,8 @@ export default function App() {
       setConversations(withGeneratedTitles(page.items));
       setNextCursor(page.nextCursor);
       setHasMore(page.hasMore);
-      const saved = savedConversation(account.id);
-      setActiveId(saved === 'draft' ? null : page.items.find(item => String(item.id) === saved)?.id ?? page.items[0]?.id ?? null);
+      // 始终从「新对话」开始，历史对话需用户手动点选。
+      setActiveId(null);
     } finally {
       if (!signal?.aborted) setWorkspaceLoading(false);
     }
@@ -195,7 +197,6 @@ export default function App() {
     setNotice('');
     setDraft('');
     setDrawerOpen(false);
-    if (user) rememberConversation(user.id, null);
     senderRef.current?.focus();
   }
 
@@ -221,7 +222,6 @@ export default function App() {
         skipLoad.current = id;
         setConversations(list => [created, ...list]);
         setActiveId(id);
-        rememberConversation(user.id, id);
       }
       if (messages.length === 0) workspaceRef.current?.captureStartBounds();
       setMessages(list => [...list, { id: questionId, role: 'user', content: question }, { id: pendingId, role: 'assistant', content: '', state: 'pending' }]);
@@ -259,9 +259,7 @@ export default function App() {
           setConversations(remaining);
           if (remaining.length === 0) void loadMoreConversations();
           if (activeId === id) {
-            const next = remaining[0]?.id ?? null;
-            setActiveId(next);
-            if (user) rememberConversation(user.id, next);
+            setActiveId(remaining[0]?.id ?? null);
           }
           void toast.success('对话已删除');
         } catch (reason) {
@@ -291,7 +289,7 @@ export default function App() {
   }
 
   const activeTitle = conversations.find(item => item.id === activeId)?.title || '新对话';
-  const sidebar = <Sidebar user={user} initializing={initializing} workspaceLoading={workspaceLoading} busy={busy} conversations={conversations} activeId={activeId} hasMore={hasMore} loadingMore={loadingMore} onToggleSidebar={toggleSidebar} onStartNewChat={startNewChat} onHistoryScroll={onHistoryScroll} onLoadMore={() => void loadMoreConversations()} onSelect={id => { setActiveId(id); setNotice(''); setDrawerOpen(false); }} onDelete={deleteConversation} onProfile={() => { setDrawerOpen(false); setProfileOpen(true); }} onLogout={() => void logout()} onLogin={() => setAuthOpen(true)} />;
+  const sidebar = <Sidebar user={user} initializing={initializing} workspaceLoading={workspaceLoading} busy={busy} conversations={conversations} activeId={activeId} hasMore={hasMore} loadingMore={loadingMore} themeMode={themeMode} onThemeModeChange={setThemeMode} onToggleSidebar={toggleSidebar} onStartNewChat={startNewChat} onHistoryScroll={onHistoryScroll} onLoadMore={() => void loadMoreConversations()} onSelect={id => { setActiveId(id); setNotice(''); setDrawerOpen(false); }} onDelete={deleteConversation} onProfile={() => { setDrawerOpen(false); setProfileOpen(true); }} onLogout={() => void logout()} onLogin={() => setAuthOpen(true)} />;
 
   return <div className="app-shell">
     <SidebarShell collapsed={sidebarSettings.collapsed} width={sidebarSettings.width} drawerOpen={drawerOpen} onWidthChange={width => setSidebarSettings(current => ({ ...current, width }))} onDrawerClose={() => setDrawerOpen(false)}>{sidebar}</SidebarShell>

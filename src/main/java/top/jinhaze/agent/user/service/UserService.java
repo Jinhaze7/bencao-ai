@@ -8,28 +8,48 @@ import java.util.Locale;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import cn.dev33.satoken.secure.BCrypt;
+import cn.dev33.satoken.stp.StpUtil;
 import org.springframework.stereotype.Service;
 import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.user.mapper.UserMapper;
 import top.jinhaze.agent.user.model.SessionUser;
 import top.jinhaze.agent.user.model.UserAccount;
-import top.jinhaze.agent.auth.service.LoginSessionService;
 
 @Service
 @Slf4j
 public class UserService {
     private final UserMapper users;
-    private final LoginSessionService sessions;
     private final String dummyHash;
 
-    public UserService(UserMapper users, LoginSessionService sessions) {
+    public UserService(UserMapper users) {
         this.users = users;
-        this.sessions = sessions;
         this.dummyHash = BCrypt.hashpw("invalid-login-placeholder");
     }
 
     public static String normalizeEmail(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
+    }
+
+    public SessionUser currentUser() {
+        long id = StpUtil.getLoginIdAsLong();
+        return users.findById(id)
+                .filter(account -> account.status() == 0)
+                .map(UserAccount::sessionUser)
+                .orElseThrow(() -> ApiException.of(log, HttpStatus.UNAUTHORIZED, "登录状态已失效，请重新登录"));
+    }
+
+    /** 供 Sa-Token 角色注解使用；账号不存在或已禁用时返回空角色。 */
+    public List<String> roleList(Object loginId) {
+        long id;
+        try {
+            id = Long.parseLong(loginId.toString());
+        } catch (NumberFormatException exception) {
+            return List.of();
+        }
+        UserAccount account = users.findById(id).orElse(null);
+        return account == null || account.status() != 0
+                ? List.of()
+                : List.of(Integer.toString(account.role()));
     }
 
     public SessionUser authenticate(String email, String password) {
@@ -58,11 +78,12 @@ public class UserService {
 
     public SessionUser updateProfile(long userId, String username, String avatarUrl) {
         String avatar = normalizeAvatarUrl(avatarUrl);
+        UserAccount current = users.findById(userId)
+                .orElseThrow(() -> ApiException.of(log, HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录"));
         // 名字和头像合并为一条 UPDATE，避免两次往返；avatar 为 null 时保留原头像。
         if (!users.updateProfile(userId, username.strip(), avatar)) {
             throw ApiException.of(log, HttpStatus.UNAUTHORIZED, "账号不存在或已被禁用，请重新登录");
         }
-        SessionUser current = sessions.requestUser();
         return new SessionUser(userId, username.strip(), current.email(), current.role(),
                 avatar != null ? avatar : current.avatarUrl());
     }
@@ -117,19 +138,20 @@ public class UserService {
      * 管理员重置指定用户的登录密码，覆盖为新密码。
      * 普通管理员不能重置超级管理员的密码，避免提权。
      */
-    public void resetPassword(long userId, String password) {
+    public void resetPassword(long actorId, long userId, String password) {
         validatePassword(password);
         UserAccount target = users.findById(userId)
                 .orElseThrow(() -> ApiException.of(log, HttpStatus.NOT_FOUND, "用户不存在"));
-        SessionUser actor = sessions.requestUser();
+        UserAccount actor = users.findById(actorId)
+                .orElseThrow(() -> ApiException.of(log, HttpStatus.UNAUTHORIZED, "登录状态已失效，请重新登录"));
         if (actor.role() != 1 && target.role() == 1) {
             throw ApiException.of(log, HttpStatus.FORBIDDEN, "普通管理员不能重置超级管理员的密码");
         }
         if (!users.updatePassword(userId, BCrypt.hashpw(password))) {
             throw ApiException.of(log, HttpStatus.NOT_FOUND, "用户不存在");
         }
-        // 密码变更后旧会话仍持有原身份快照，主动踢下线强制重新登录。
-        sessions.invalidate(userId);
+        // 密码变更后强制该用户重新登录。
+        StpUtil.kickout(userId);
     }
 
     public record UserSummary(long id, String username, String email, int role, int status, String avatarUrl) {}

@@ -19,6 +19,7 @@ MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用�
 - 仅在首轮问答成功提交后，使用 Java 21 虚拟线程异步根据首问生成标题；先保留首问截取作为兜底，生成失败不影响回答，也不在后续轮次重新生成。标题保存成功后通过当前用户的 SSE 连接推送，侧栏和当前会话标题同步更新；重连时刷新列表补齐遗漏事件，无需修改表结构。
 - 唯一超级管理员由你手动执行独立SQL脚本初始化，可以创建普通管理员；应用启动不创建或修改该账号。
 - 已接入 **AgentScope + RAG**：使用阿里云百炼 Embedding，文档分块和向量持久化到独立 PostgreSQL / pgvector；普通和流式问答先由数据库完成相似度 Top-K 召回，再交给 AgentScope 回答。两种管理员均可上传、查看和删除 TXT / Markdown 知识文档。数据库初始化、Embedding 配置及管理接口见 [RAG 模块说明](docs/rag.md)。
+- 已接入 **Tavily 联网搜索**：配置密钥后，`web_search` 工具挂载到 AgentScope，模型按时效性需要自行决定是否联网；未配置时行为不变。配置与说明见 [联网搜索](docs/web-search.md)。
 - 图片上传已接入 EasyImages2.0：头像通过「个人信息」上传和更换，通用接口供其他业务复用；配置、启动及接口说明见 [图片上传](docs/image-upload.md)。这与知识文档上传相互独立。
 
 | role | 角色 | 对话及自己的历史 | 管理知识文档 | 创建普通管理员 |
@@ -27,8 +28,7 @@ MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用�
 | 1 | 超级管理员 | 禁止 | 允许 | 允许 |
 | 2 | 普通管理员 | 禁止 | 允许 | 禁止 |
 
-`status`：0正常，1禁用。后端使用 Sa-Token 拦截器和 `@SaCheckRole` 检查角色，角色没有继承关系。
-每次受保护API请求还会检查数据库账号状态；禁用或角色变化会使该用户的已有登录态失效。
+`status`：0正常，1禁用。后端使用 Sa-Token 拦截器统一校验登录，`@SaCheckRole` 检查角色，角色没有继承关系；账号状态与角色在鉴权时按需从数据库读取。
 
 ## 本地启动
 
@@ -112,8 +112,7 @@ SMTP未配置时，系统仍可供已有账号登录，发送注册验证码返�
 
 ## HTTP接口
 
-仅知识文档上传（`RagController`）和图片上传（`ImageUploadController`）的写接口校验请求头 `X-Requested-With: XMLHttpRequest`；Auth 与 Chat 的写接口依赖同源 Cookie 与登录态，不校验该头。请求体统一使用 JSON，网页写请求已自动携带。
-这用于同源Cookie请求的CSRF保护，项目不开放跨域。登录后客户端继续携带 `SESSION` Cookie，不通过URL或请求体传递登录凭证。
+所有写接口均依赖同源 Cookie 与登录态，不再额外校验 `X-Requested-With` 请求头。请求体统一使用 JSON。项目不开放跨域；登录后客户端继续携带 `SESSION` Cookie，不通过 URL 或请求体传递登录凭证。
 
 | 方法 | 路径 | 请求 / 用途 |
 | --- | --- | --- |
@@ -136,9 +135,8 @@ SMTP未配置时，系统仍可供已有账号登录，发送注册验证码返�
 登录示例：
 
 ```powershell
-$headers = @{ 'X-Requested-With' = 'XMLHttpRequest' }
 $login = @{ email = 'reader@example.com'; password = 'Password123!' } | ConvertTo-Json
-Invoke-RestMethod 'http://localhost:8080/api/auth/login' -Method Post -Headers $headers `
+Invoke-RestMethod 'http://localhost:8080/api/auth/login' -Method Post `
   -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($login)) `
   -SessionVariable scopeSession
 Invoke-RestMethod 'http://localhost:8080/api/chat/conversations' -WebSession $scopeSession
@@ -166,7 +164,7 @@ mvn clean test
 mvn package
 ```
 
-上线分别部署 `frontend/dist/` 和 `target/herbal-agent-0.0.1-SNAPSHOT.jar`。首次从旧版合并部署迁移时运行 `mvn clean package`，清除 `target/classes/static` 旧缓存。前端不再写入或重新生成 `src/main/resources/static/`。详见 [frontend/README.md](frontend/README.md)。
+上线分别部署 `frontend/dist/` 和 `target/bencao-ai-0.0.1-SNAPSHOT.jar`。首次从旧版合并部署迁移时运行 `mvn clean package`，清除 `target/classes/static` 旧缓存。前端不再写入或重新生成 `src/main/resources/static/`。详见 [frontend/README.md](frontend/README.md)。
 
 接口集成测试使用H2的MySQL模式执行适配后的生产建表SQL，使用Sa-Token官方内存DAO替代Redis，模型与邮件验证码服务使用测试替身，不调用外部模型或发送邮件。
 覆盖空用户表启动不自动创建超级管理员、手动初始化SQL及重复执行、注册角色限制、邮箱登录、Cookie与注销、重新登录更换凭证、角色隔离、唯一超管、对话归属、退出后历史保留、上下文裁剪、失败回滚及旧登录态失效。

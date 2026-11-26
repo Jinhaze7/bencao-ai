@@ -1,8 +1,11 @@
 package top.jinhaze.agent.config;
 import top.jinhaze.agent.config.properties.AgentProperties;
+import top.jinhaze.agent.config.properties.TavilyProperties;
+import top.jinhaze.agent.websearch.WebSearchTools;
 
 import io.agentscope.core.model.ExecutionConfig;
 import io.agentscope.core.model.GenerateOptions;
+import io.agentscope.core.tool.Toolkit;
 import io.agentscope.extensions.model.openai.OpenAIChatModel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -28,5 +31,22 @@ public class AgentConfiguration {
                                 .build())
                         .build())
                 .build();
+    }
+
+    /**
+     * Shared toolkit for every per-request ReActAgent. Web search is registered only when a valid
+     * Tavily API key is configured, so an unconfigured deployment behaves exactly as before.
+     */
+    @Bean
+    public Toolkit agentToolkit(TavilyProperties tavily, WebSearchTools webSearchTools) {
+        Toolkit toolkit = new Toolkit();
+        if (tavily.configured()) {
+            toolkit.registerTool(webSearchTools);
+            log.info("联网搜索工具已注册：depth={}, maxResults={}, timeout={}",
+                    tavily.searchDepth(), tavily.maxResults(), tavily.timeout());
+        } else {
+            log.info("联网搜索未启用（未配置有效的 TAVILY_API_KEY）");
+        }
+        return toolkit;
     }
 }

@@ -7,7 +7,7 @@ spring:
       max-file-size: 10MB
       max-request-size: 12MB
   application:
-    name: herbal-agent
+    name: bencao-ai
   datasource:
     url: ${DB_URL:jdbc:mysql://155.103.159.84:3306/bishe?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC}
     username: ${DB_USERNAME:}
@@ -42,8 +42,6 @@ spring:
 
 mybatis-plus:
   configuration:
-    # SQL 与耗时由 SqlTimingInterceptor 输出，关闭 MyBatis 自身的日志以免重复
-    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
     map-underscore-to-camel-case: true
   global-config:
     banner: false
@@ -80,7 +78,7 @@ agent:
   timeout: ${AGENT_TIMEOUT:60s}
 
 rag:
-  enabled: ${RAG_ENABLED:true}
+  enabled: ${RAG_ENABLED:false}
   dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
   postgres:
     url: ${RAG_DB_URL:jdbc:postgresql://155.103.159.84:5432/user_4PME6z}
@@ -95,4 +93,12 @@ rag:
   top-k: ${RAG_TOP_K:5}
   min-score: ${RAG_MIN_SCORE:0.35}
   max-context-chars: ${RAG_MAX_CONTEXT_CHARS:6000}
+
+tavily:
+  api-key: ${TAVILY_API_KEY:}
+  base-url: ${TAVILY_BASE_URL:https://api.tavily.com}
+  search-depth: ${TAVILY_SEARCH_DEPTH:basic}
+  max-results: ${TAVILY_MAX_RESULTS:5}
+  max-result-chars: ${TAVILY_MAX_RESULT_CHARS:2000}
+  timeout: ${TAVILY_TIMEOUT:12s}
 

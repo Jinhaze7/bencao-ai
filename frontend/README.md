@@ -12,7 +12,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-访问 http://127.0.0.1:5173。Vite 将 `/api` 代理至 `http://127.0.0.1:8080`。后端地址改变时，将 `.env.example` 复制为 `.env.local`，修改 `API_PROXY_TARGET` 后重启 Vite。该变量只在 Vite 进程中使用，不进入浏览器包。前端使用同源 Cookie，并为写请求携带后端要求的 `X-Requested-With: XMLHttpRequest`。
+访问 http://127.0.0.1:5173。Vite 将 `/api` 代理至 `http://127.0.0.1:8080`。后端地址改变时，将 `.env.example` 复制为 `.env.local`，修改 `API_PROXY_TARGET` 后重启 Vite。该变量只在 Vite 进程中使用，不进入浏览器包。前端使用同源 Cookie，写请求不再额外携带 `X-Requested-With` 请求头。
 
 ## 构建与部署
 
@@ -32,7 +32,7 @@ npm.cmd run build
 3. 检查 `proxy_pass` 指向实际后端地址，执行 `nginx -t` 检查后启动或重载 Nginx，浏览器访问 Nginx 站点。示例以 Nginx 与后端在同一台机器为默认；跨主机/容器时需修改地址，并让后端监听可达的内部网络地址。
 4. 生产使用 HTTPS 时配置站点证书，并设置后端 `SESSION_COOKIE_SECURE=true`。
 
-请求关系：浏览器 → 独立前端 Nginx；其中 `/api/**` → Java 后端。这是前后端独立部署，通过反向代理保留浏览器同源访问，不需要把登录改成跨域 Cookie，也不需要放开 CORS。Nginx 保留 `/api` 路径、Cookie、自定义请求头和错误状态，接口请求不会落到 SPA 首页。不要在代理中自动添加 `X-Requested-With`，该请求头由前端写请求设置。
+请求关系：浏览器 → 独立前端 Nginx；其中 `/api/**` → Java 后端。这是前后端独立部署，通过反向代理保留浏览器同源访问，不需要把登录改成跨域 Cookie，也不需要放开 CORS。Nginx 保留 `/api` 路径、Cookie、自定义请求头和错误状态，接口请求不会落到 SPA 首页。不要在代理中自动添加 `X-Requested-With`；后端已不再校验该请求头。
 
 `API_PROXY_TARGET` 只影响 Vite dev/preview；修改生产接口地址应调整 Nginx 的 `proxy_pass`。Maven 不执行 npm，npm 构建也不操作 Java 资源目录。
 

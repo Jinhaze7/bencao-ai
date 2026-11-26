@@ -1,16 +1,13 @@
 import { useMemo } from 'react';
-import { Avatar, Spin } from 'antd';
+import { Avatar } from 'antd';
 import { Bubble, Welcome } from '@ant-design/x';
 import type { BubbleListProps } from '@ant-design/x/es/bubble/interface';
 import Markdown from '../common/Markdown';
 import UserAvatar from '../common/UserAvatar';
 import type { ChatMessage, SessionUser } from '../../types';
 
-export default function ChatMessages({ user, initializing, workspaceLoading, loadingConversation, messages, sending }: {
+export default function ChatMessages({ user, messages, sending }: {
   user: SessionUser | null;
-  initializing: boolean;
-  workspaceLoading: boolean;
-  loadingConversation: boolean;
   messages: ChatMessage[];
   sending: boolean;
 }) {
@@ -30,7 +27,7 @@ export default function ChatMessages({ user, initializing, workspaceLoading, loa
   }), [user?.avatarUrl]);
 
   return <section className={`conversation ${messages.length ? 'has-messages' : ''}`} aria-label="对话内容">
-    {initializing || workspaceLoading || loadingConversation ? <div className="conversation-loading"><Spin /><p>正在准备你的问答空间…</p></div> : messages.length ? <Bubble.List
+    {messages.length ? <Bubble.List
       className="message-list"
       autoScroll
       role={bubbleRole}

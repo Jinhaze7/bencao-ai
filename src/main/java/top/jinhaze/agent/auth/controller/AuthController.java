@@ -1,13 +1,13 @@
 package top.jinhaze.agent.auth.controller;
 
 import lombok.RequiredArgsConstructor;
+import cn.dev33.satoken.stp.SaLoginModel;
 import cn.dev33.satoken.stp.StpUtil;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,25 +17,22 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import top.jinhaze.agent.auth.service.EmailVerificationService;
-import top.jinhaze.agent.auth.service.LoginSessionService;
 import top.jinhaze.agent.user.model.SessionUser;
 import top.jinhaze.agent.user.service.UserService;
 
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
-@Slf4j
 public class AuthController {
     private final UserService users;
     private final EmailVerificationService verification;
-    private final LoginSessionService sessions;
 
     /**
      * 获取当前已登录用户的信息。
      */
     @GetMapping("/me")
     public SessionUser me() {
-        return sessions.requestUser();
+        return users.currentUser();
     }
 
     /**
@@ -43,9 +40,7 @@ public class AuthController {
      */
     @PutMapping("/me")
     public SessionUser updateProfile(@Valid @RequestBody UpdateProfileRequest request) {
-        SessionUser user = users.updateProfile(StpUtil.getLoginIdAsLong(), request.username(), request.avatarUrl());
-        sessions.updateCurrentUser(user);
-        return user;
+        return users.updateProfile(StpUtil.getLoginIdAsLong(), request.username(), request.avatarUrl());
     }
 
     /**
@@ -63,7 +58,6 @@ public class AuthController {
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public SessionUser register(@Valid @RequestBody RegisterRequest request) {
-        UserService.validatePassword(request.password());
         users.assertEmailAvailable(request.email());
         verification.verifyAndConsume(request.email(), request.code());
         return users.createRegularUser(request.username(), request.email(), request.password());
@@ -75,7 +69,10 @@ public class AuthController {
     @PostMapping("/login")
     public SessionUser login(@Valid @RequestBody LoginRequest request) {
         SessionUser user = users.authenticate(request.email(), request.password());
-        sessions.login(user);
+        if (StpUtil.isLogin()) {
+            StpUtil.logout(); // 同一浏览器重新登录时废弃旧凭证，不复用 Session ID。
+        }
+        StpUtil.login(user.id(), new SaLoginModel().setIsLastingCookie(false));
         return user;
     }
 

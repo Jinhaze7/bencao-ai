@@ -2,6 +2,7 @@ package top.jinhaze.agent.rag.service;
 import top.jinhaze.agent.config.properties.RagProperties;
 import top.jinhaze.agent.rag.repository.EmbeddingClient;
 import top.jinhaze.agent.rag.repository.PgVectorStore;
+import top.jinhaze.agent.rag.repository.MysqlRagStore;
 
 import io.agentscope.core.message.Msg;
 import io.agentscope.core.message.UserMessage;
@@ -26,16 +27,18 @@ public class RagService {
     public record Hit(String documentId, String source, int chunk, double score, String text) {}
     private final RagProperties properties;
     private final EmbeddingClient embeddings;
-    private final PgVectorStore store;
+    private final PgVectorStore vectors;
+    private final MysqlRagStore documents;
 
-    public RagService(RagProperties properties, EmbeddingClient embeddings, PgVectorStore store) {
+    public RagService(RagProperties properties, EmbeddingClient embeddings, PgVectorStore vectors, MysqlRagStore documents) {
         this.properties = properties;
         this.embeddings = embeddings;
-        this.store = store;
+        this.vectors = vectors;
+        this.documents = documents;
     }
 
     public List<DocumentInfo> list() {
-        return properties.enabled() ? store.list() : List.of();
+        return properties.enabled() ? documents.list() : List.of();
     }
 
     public DocumentInfo upload(MultipartFile file) {
@@ -58,11 +61,19 @@ public class RagService {
         }
         List<String> texts = split(content);
         if (texts.size() > MAX_CHUNKS) throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE, "单个文档最多允许 256 个分块，请拆分文档");
-        var vectors = embeddings.embed(texts);
+        var vectorEmbeddings = embeddings.embed(texts);
         List<Chunk> chunks = new ArrayList<>();
-        for (int i = 0; i < texts.size(); i++) chunks.add(new Chunk(i + 1, texts.get(i), vectors.get(i)));
+        for (int i = 0; i < texts.size(); i++) chunks.add(new Chunk(i + 1, texts.get(i), vectorEmbeddings.get(i)));
         String id = UUID.randomUUID().toString();
-        store.save(id, name, List.copyOf(chunks));
+        List<Chunk> immutableChunks = List.copyOf(chunks);
+        documents.save(id, name, immutableChunks);
+        try {
+            vectors.save(id, immutableChunks);
+        } catch (RuntimeException exception) {
+            // The two databases cannot share one transaction; remove the MySQL source row on vector failure.
+            documents.delete(id);
+            throw exception;
+        }
         return new DocumentInfo(id, name, chunks.size());
     }
 
@@ -86,14 +97,18 @@ public class RagService {
         requireEnabled();
         try { if (!UUID.fromString(id).toString().equals(id)) throw new IllegalArgumentException(); }
         catch (IllegalArgumentException exception) { throw new ApiException(HttpStatus.BAD_REQUEST, "无效的文档 ID"); }
-        if (!store.delete(id)) throw new ApiException(HttpStatus.NOT_FOUND, "知识文档不存在");
+        if (!documents.list().stream().anyMatch(document -> document.id().equals(id)))
+            throw new ApiException(HttpStatus.NOT_FOUND, "知识文档不存在");
+        vectors.delete(id);
+        documents.delete(id);
     }
 
     public List<Hit> retrieve(String query) {
         if (!properties.enabled() || query == null || query.isBlank()) return List.of();
-        if (!store.hasDocuments()) return List.of();
+        if (!documents.hasDocuments()) return List.of();
         var vector = embeddings.embed(List.of(query)).getFirst();
-        return store.search(vector);
+        return documents.loadHits(vectors.search(vector, documents.activeDocumentIds()).stream()
+                .filter(hit -> hit.score() >= properties.minScore()).toList());
     }
 
     /** Called before AgentScope starts either normal generation or SSE streaming. */
