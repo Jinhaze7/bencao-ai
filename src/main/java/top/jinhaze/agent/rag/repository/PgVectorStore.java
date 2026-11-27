@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
@@ -21,6 +22,7 @@ import top.jinhaze.agent.rag.service.RagService;
 
 /** Dedicated PostgreSQL store containing vectors only; document data remains in MySQL. */
 @Repository
+@Slf4j
 public class PgVectorStore {
     public record VectorHit(String documentId, int chunk, double score) {}
     private final DruidDataSource pool;
@@ -50,6 +52,7 @@ public class PgVectorStore {
     }
 
     public void save(String id, List<RagService.Chunk> chunks) {
+        log.info("写入 pgvector：documentId={}, chunks={}", id, chunks.size());
         transactions.executeWithoutResult(status -> jdbc.batchUpdate(
                 "INSERT INTO rag_embedding (document_id, chunk_number, embedding) VALUES (?, ?, CAST(? AS vector))",
                 new BatchPreparedStatementSetter() {
@@ -59,14 +62,18 @@ public class PgVectorStore {
                     }
                     public int getBatchSize() { return chunks.size(); }
                 }));
+        log.info("pgvector 写入成功：documentId={}, chunks={}", id, chunks.size());
     }
 
     public void delete(String id) {
+        log.info("删除 pgvector 向量：documentId={}", id);
         jdbc.update("DELETE FROM rag_embedding WHERE document_id = ?", UUID.fromString(id));
     }
 
     public List<VectorHit> search(List<Double> vector, List<String> documentIds) {
         if (documentIds.isEmpty()) return List.of();
+        log.debug("pgvector 检索：documentIds={}, topK={}", documentIds.size(), properties.topK());
+        long startedAt = System.nanoTime();
         String literal = vectorLiteral(vector);
         String placeholders = String.join(",", java.util.Collections.nCopies(documentIds.size(), "?"));
         String sql = """
@@ -76,7 +83,9 @@ public class PgVectorStore {
         args[0] = literal;
         for (int i = 0; i < documentIds.size(); i++) args[i + 1] = UUID.fromString(documentIds.get(i));
         args[documentIds.size() + 1] = literal; args[documentIds.size() + 2] = properties.topK();
-        return jdbc.query(sql, (rs, row) -> new VectorHit(rs.getString("document_id"), rs.getInt("chunk_number"), rs.getDouble("score")), args);
+        List<VectorHit> hits = jdbc.query(sql, (rs, row) -> new VectorHit(rs.getString("document_id"), rs.getInt("chunk_number"), rs.getDouble("score")), args);
+        log.info("pgvector 检索完成：命中={} 条, 耗时={}ms", hits.size(), (System.nanoTime() - startedAt) / 1_000_000);
+        return hits;
     }
 
     private String vectorLiteral(List<Double> vector) {

@@ -78,15 +78,15 @@ agent:
   timeout: ${AGENT_TIMEOUT:60s}
 
 rag:
-  enabled: ${RAG_ENABLED:false}
+  enabled: ${RAG_ENABLED:true}
   dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
   postgres:
     url: ${RAG_DB_URL:jdbc:postgresql://155.103.159.84:5432/user_4PME6z}
     username: ${RAG_DB_USERNAME:user_4PME6z}
     password: ${RAG_DB_PASSWORD:}
   api-key: ${RAG_EMBEDDING_API_KEY:}
-  base-url: ${RAG_EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
-  embedding-model: ${RAG_EMBEDDING_MODEL:text-embedding-v3}
+  base-url: ${RAG_EMBEDDING_BASE_URL:https://maas.qianwenaiapi.com/compatible-mode/v1}
+  embedding-model: ${RAG_EMBEDDING_MODEL:qwen3.7-text-embedding-flash}
   timeout: ${RAG_TIMEOUT:30s}
   chunk-size: ${RAG_CHUNK_SIZE:800}
   chunk-overlap: ${RAG_CHUNK_OVERLAP:120}

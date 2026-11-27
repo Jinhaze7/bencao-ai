@@ -14,6 +14,8 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -33,16 +35,19 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import top.jinhaze.agent.chat.service.ChatService;
 import top.jinhaze.agent.chat.service.ConversationEvents;
 import top.jinhaze.agent.chat.service.ConversationService;
-import top.jinhaze.agent.config.properties.AgentProperties;
 import top.jinhaze.agent.common.ApiException;
+import top.jinhaze.agent.common.TraceIdFilter;
+import top.jinhaze.agent.config.properties.AgentProperties;
 
 @RestController
 @RequestMapping("/api/chat")
 @SaCheckRole("0")
 @RequiredArgsConstructor
+@Slf4j
 public class ChatController {
     static final int MAX_QUESTION_LENGTH = 4000;
     private static final int PAGE_SIZE = 20;
+    private static final int LOG_EXCERPT_LENGTH = 100;
     private final ChatService chat;
     private final ConversationService conversations;
     private final AgentProperties properties;
@@ -98,10 +103,13 @@ public class ChatController {
         long userId = StpUtil.getLoginIdAsLong();
         var context = conversations.context(id, userId, properties.maxHistoryTurns());
         String question = request.message().strip();
+        log.info("收到普通问答请求：conversationId={}, userId={}, historyTurns={}, questionLen={}, question={}",
+                id, userId, context.messages().size() / 2, question.length(), excerpt(question));
         List<Msg> input = buildInput(context, question);
         // 模型网络调用在数据库事务之外，成功后再原子保存完整问答。
         String reply = chat.reply(input);
         conversations.appendTurn(id, userId, context.lastSeq(), question, reply);
+        log.info("普通问答完成：conversationId={}, userId={}, replyLen={}", id, userId, reply.length());
         return new ChatResponse(reply);
     }
 
@@ -113,18 +121,28 @@ public class ChatController {
         // 在进入异步线程和提交响应前验证对话归属。
         var context = conversations.context(id, userId, properties.maxHistoryTurns());
         String question = request.message().strip();
+        log.info("收到流式问答请求：conversationId={}, userId={}, historyTurns={}, questionLen={}, question={}",
+                id, userId, context.messages().size() / 2, question.length(), excerpt(question));
         List<Msg> input = buildInput(context, question);
+        // StreamingResponseBody 在异步线程执行，MDC 上下文不会自动传递，这里手动恢复 traceId。
+        String traceId = MDC.get(TraceIdFilter.MDC_KEY);
         StreamingResponseBody body = output -> {
+            if (traceId != null) MDC.put(TraceIdFilter.MDC_KEY, traceId);
             try {
                 send(output, "ready", "connected");
                 String reply = chat.streamReply(input, delta -> send(output, "delta", new StreamDelta(delta)));
                 conversations.appendTurn(id, userId, context.lastSeq(), question, reply);
+                log.info("流式问答完成：conversationId={}, userId={}, replyLen={}", id, userId, reply.length());
                 send(output, "done", new ChatResponse(reply));
             } catch (RuntimeException exception) {
                 int status = exception instanceof ApiException failure ? failure.status().value() : 500;
                 String message = exception instanceof ApiException
                         ? exception.getMessage() : "回答生成或保存失败，请稍后重试。";
+                log.error("流式问答失败：conversationId={}, userId={}, questionLen={}",
+                        id, userId, question.length(), exception);
                 send(output, "error", new StreamError(status, message));
+            } finally {
+                if (traceId != null) MDC.remove(TraceIdFilter.MDC_KEY);
             }
         };
         return ResponseEntity.ok().contentType(MediaType.TEXT_EVENT_STREAM)
@@ -150,6 +168,12 @@ public class ChatController {
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }
+    }
+
+    /** 截断并压缩日志中的文本，避免超长内容刷屏或误记敏感信息。 */
+    private static String excerpt(String text) {
+        String stripped = text == null ? "" : text.replaceAll("\\s+", " ").strip();
+        return stripped.length() <= LOG_EXCERPT_LENGTH ? stripped : stripped.substring(0, LOG_EXCERPT_LENGTH) + "…";
     }
 
     /**

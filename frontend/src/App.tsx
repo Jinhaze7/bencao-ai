@@ -1,19 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { UIEvent } from 'react';
-import { App as AntApp, Button, Tooltip } from 'antd';
+import { App as AntApp, Button, Spin, Tooltip } from 'antd';
 import { MenuOutlined } from '@ant-design/icons';
 import type { SenderRef } from '@ant-design/x/es/sender/interface';
 import { ApiError, errorMessage, request, streamReply } from './api';
 import AuthDialog from './components/auth/AuthDialog';
 import ProfileDialog from './components/auth/ProfileDialog';
-import AdminWorkspace from './components/admin/AdminWorkspace';
 import Sidebar from './components/layout/Sidebar';
 import SidebarShell from './components/layout/SidebarShell';
 import ChatWorkspace from './components/chat/ChatWorkspace';
 import type { ChatWorkspaceHandle } from './components/chat/ChatWorkspace';
 import { SIDEBAR_STORAGE_KEY, clampSidebarWidth, isAbort, savedSidebar } from './utils';
 import { useTheme } from './theme';
-import type { ChatMessage, ChatState, Conversation, ConversationDetail, ConversationPage, SessionUser } from './types';
+import type { AdminSection, ChatMessage, ChatState, Conversation, ConversationDetail, ConversationPage, SessionUser } from './types';
+import { navigate, usePathname } from './router';
+
+const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 
 export default function App() {
   const { message: toast, modal } = AntApp.useApp();
@@ -43,7 +45,22 @@ export default function App() {
   const generatedTitles = useRef(new Map<number, string>());
   const userId = user?.id ?? null;
   const busy = initializing || workspaceLoading || loadingConversation || sending;
+  const pathname = usePathname();
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const adminSection: AdminSection = pathname.startsWith('/admin/users') ? 'users' : 'knowledge';
 
+  useEffect(() => {
+    if (initializing) return;
+    if (user === null) {
+      if (isAdminRoute) navigate('/');
+      return;
+    }
+    if (user.role !== 0) {
+      if (!isAdminRoute) navigate('/admin/knowledge');
+    } else if (isAdminRoute) {
+      navigate('/');
+    }
+  }, [initializing, user, isAdminRoute]);
   useEffect(() => {
     try { localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify(sidebarSettings)); } catch { /* Storage is optional. */ }
   }, [sidebarSettings]);
@@ -291,17 +308,25 @@ export default function App() {
   const activeTitle = conversations.find(item => item.id === activeId)?.title || '新对话';
   const sidebar = <Sidebar user={user} initializing={initializing} workspaceLoading={workspaceLoading} busy={busy} conversations={conversations} activeId={activeId} hasMore={hasMore} loadingMore={loadingMore} themeMode={themeMode} onThemeModeChange={setThemeMode} onToggleSidebar={toggleSidebar} onStartNewChat={startNewChat} onHistoryScroll={onHistoryScroll} onLoadMore={() => void loadMoreConversations()} onSelect={id => { setActiveId(id); setNotice(''); setDrawerOpen(false); }} onDelete={deleteConversation} onProfile={() => { setDrawerOpen(false); setProfileOpen(true); }} onLogout={() => void logout()} onLogin={() => setAuthOpen(true)} />;
 
-  return <div className="app-shell">
-    <SidebarShell collapsed={sidebarSettings.collapsed} width={sidebarSettings.width} drawerOpen={drawerOpen} onWidthChange={width => setSidebarSettings(current => ({ ...current, width }))} onDrawerClose={() => setDrawerOpen(false)}>{sidebar}</SidebarShell>
-    <main className="main-panel">
-      <header className="topbar"><div className="topbar-location">
-        {sidebarSettings.collapsed && <Tooltip title="展开对话列表">
-          <Button className="sidebar-toggle" type="text" icon={<img src="/icons/sidebar-toggle.svg" width={24} height={24} alt="" />} aria-label="展开对话列表" aria-expanded={false} aria-controls="conversation-sidebar" onClick={toggleSidebar} />
-        </Tooltip>}
-        <Button className="mobile-menu" type="text" icon={<MenuOutlined />} aria-label="打开对话列表" onClick={() => setDrawerOpen(true)} /><img className="mobile-brand" src="/icon.svg" alt="" /><span className="conversation-title" title={activeTitle}>{activeTitle}</span></div></header>
-      {user && user.role !== 0 ? <section className="conversation"><AdminWorkspace user={user} /></section> : <ChatWorkspace ref={workspaceRef} user={user} initializing={initializing} workspaceLoading={workspaceLoading} loadingConversation={loadingConversation} messages={messages} sending={sending} notice={notice} configuration={configuration} draft={draft} busy={busy} senderRef={senderRef} onDraftChange={setDraft} onSubmit={submit} onNoticeClose={() => setNotice('')} />}
-    </main>
+  const adminFallback = <div className="app-shell"><main className="main-panel" style={{ alignItems: 'center', justifyContent: 'center' }}><Spin size="large" /></main></div>;
+
+  return <>
+    {user !== null && user.role !== 0
+      ? <Suspense fallback={adminFallback}>
+          <AdminLayout user={user} section={adminSection} themeMode={themeMode} onThemeModeChange={setThemeMode} onNavigate={key => navigate(key === 'users' ? '/admin/users' : '/admin/knowledge')} onProfile={() => setProfileOpen(true)} onLogout={() => void logout()} />
+        </Suspense>
+      : <div className="app-shell">
+        <SidebarShell collapsed={sidebarSettings.collapsed} width={sidebarSettings.width} drawerOpen={drawerOpen} onWidthChange={width => setSidebarSettings(current => ({ ...current, width }))} onDrawerClose={() => setDrawerOpen(false)}>{sidebar}</SidebarShell>
+        <main className="main-panel">
+          <header className="topbar"><div className="topbar-location">
+            {sidebarSettings.collapsed && <Tooltip title="展开对话列表">
+              <Button className="sidebar-toggle" type="text" icon={<img src="/icons/sidebar-toggle.svg" width={24} height={24} alt="" />} aria-label="展开对话列表" aria-expanded={false} aria-controls="conversation-sidebar" onClick={toggleSidebar} />
+            </Tooltip>}
+            <Button className="mobile-menu" type="text" icon={<MenuOutlined />} aria-label="打开对话列表" onClick={() => setDrawerOpen(true)} /><img className="mobile-brand" src="/icon.svg" alt="" /><span className="conversation-title" title={activeTitle}>{activeTitle}</span></div></header>
+          <ChatWorkspace ref={workspaceRef} user={user} initializing={initializing} workspaceLoading={workspaceLoading} loadingConversation={loadingConversation} messages={messages} sending={sending} notice={notice} configuration={configuration} draft={draft} busy={busy} senderRef={senderRef} onDraftChange={setDraft} onSubmit={submit} onNoticeClose={() => setNotice('')} />
+        </main>
+      </div>}
     <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onSuccess={account => void loggedIn(account)} />
     {user && <ProfileDialog open={profileOpen} user={user} onClose={() => setProfileOpen(false)} onSuccess={account => { setUser(account); setProfileOpen(false); void toast.success('个人信息已更新'); }} onSessionExpired={reason => { setProfileOpen(false); reportError(reason); }} />}
-  </div>;
+  </>;
 }

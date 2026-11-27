@@ -33,6 +33,11 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ApiError> handleApi(ApiException exception) {
+        if (exception.status().is5xxServerError()) {
+            log.error("业务异常：status={}, message={}", exception.status().value(), exception.getMessage(), exception);
+        } else {
+            log.warn("业务异常：status={}, message={}", exception.status().value(), exception.getMessage());
+        }
         return ResponseEntity.status(exception.status()).body(new ApiError(exception.getMessage()));
     }
 

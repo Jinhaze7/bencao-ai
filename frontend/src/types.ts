@@ -1,3 +1,5 @@
+export type AdminSection = 'knowledge' | 'users';
+
 export interface SessionUser {
   id: number;
   username: string;
