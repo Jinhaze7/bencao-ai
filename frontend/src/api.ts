@@ -1,4 +1,4 @@
-import type { UploadedImage } from './types';
+import type { Citation, UploadedImage, WebSearchMode } from './types';
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
@@ -53,21 +53,26 @@ export async function uploadImage(file: File, signal?: AbortSignal): Promise<Upl
   return request<UploadedImage>('/api/uploads/images', { method: 'POST', body: imageFormData(file), signal });
 }
 
+export interface StreamReplyResult {
+  reply: string;
+  citations: Citation[];
+}
+
 /** POST + SSE：保留 Cookie 与同源校验，按完整事件解析任意网络分块。 */
-export async function streamReply(
-  conversationId: number,
-  message: string,
+async function sseReply(
+  path: string,
+  body: unknown,
   onDelta: (delta: string) => void,
   signal?: AbortSignal,
-): Promise<string> {
-  const response = await fetch(`/api/chat/conversations/${conversationId}/messages/stream`, {
+): Promise<StreamReplyResult> {
+  const response = await fetch(path, {
     method: 'POST',
     credentials: 'same-origin',
     headers: {
       Accept: 'text/event-stream',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify(body),
     signal,
   });
   if (!response.ok) {
@@ -82,7 +87,7 @@ export async function streamReply(
   let buffer = '';
   let event = '';
   let data: string[] = [];
-  function dispatch(): string | undefined {
+  function dispatch(): StreamReplyResult | undefined {
     const payload = data.join('\n');
     const name = event;
     event = '';
@@ -93,7 +98,9 @@ export async function streamReply(
     catch { throw new ApiError(502, '流式回答数据异常，请重试。'); }
     if (name === 'error') throw new ApiError(result.status || 502, result.message || '回答生成失败，请重试。');
     if (name === 'delta' && typeof result.delta === 'string') onDelta(result.delta);
-    if (name === 'done' && typeof result.reply === 'string') return result.reply;
+    if (name === 'done' && typeof result.reply === 'string') {
+      return { reply: result.reply, citations: Array.isArray(result.citations) ? result.citations : [] };
+    }
   }
   try {
     while (true) {
@@ -104,8 +111,8 @@ export async function streamReply(
         const line = buffer.slice(0, end).replace(/\r$/, '');
         buffer = buffer.slice(end + 1);
         if (line === '') {
-          const reply = dispatch();
-          if (reply !== undefined) return reply;
+          const result = dispatch();
+          if (result !== undefined) return result;
         } else if (line.startsWith('event:')) event = line.slice(6).trim();
         else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''));
       }
@@ -115,4 +122,23 @@ export async function streamReply(
     await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
+}
+
+export function streamReply(
+  conversationId: number,
+  message: string,
+  onDelta: (delta: string) => void,
+  webSearch: WebSearchMode = 'AUTO',
+  signal?: AbortSignal,
+): Promise<StreamReplyResult> {
+  return sseReply(`/api/chat/conversations/${conversationId}/messages/stream`, { message, webSearch }, onDelta, signal);
+}
+
+export function regenerateStream(
+  conversationId: number,
+  onDelta: (delta: string) => void,
+  webSearch: WebSearchMode = 'AUTO',
+  signal?: AbortSignal,
+): Promise<StreamReplyResult> {
+  return sseReply(`/api/chat/conversations/${conversationId}/regenerate/stream`, { webSearch }, onDelta, signal);
 }

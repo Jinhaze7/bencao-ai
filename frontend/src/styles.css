@@ -256,3 +256,33 @@
 [data-theme=dark] .admin-topbar-title .anticon{color:#8fbf9d}
 [data-theme=dark] .admin-page-head h1{color:#e2eade}
 [data-theme=dark] .admin-page-head p{color:#89978b}
+/* ====== 回答操作与结构化引用来源 ====== */
+.assistant-footer{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.message-actions{display:flex;gap:2px;margin-top:2px}
+.message-actions .ant-btn{color:#7b847d;padding-inline:8px}
+.message-actions .ant-btn:hover{color:#174f46!important;background:#edf3e8!important}
+.citation-list{display:flex;flex-direction:column;gap:6px}
+.citation-card{display:flex;gap:9px;align-items:flex-start;padding:8px 10px;border:1px solid #e3e8df;border-radius:10px;background:#f7f9f4}
+.citation-index{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;border-radius:999px;background:#dce8d4;color:#426248;font-size:12px;font-weight:600}
+.citation-body{min-width:0;font-size:13px;line-height:1.55}
+.citation-title{display:inline-block;font-weight:550;color:#2f4a3c;overflow-wrap:anywhere}
+a.citation-title{text-decoration:none}
+a.citation-title:hover{text-decoration:underline}
+.citation-snippet{margin:3px 0 0;color:#7b847d;overflow-wrap:anywhere}
+
+/* ====== 输入框搜索模式与停止按钮 ====== */
+.composer-tools{display:flex;align-items:center;gap:10px;min-width:0}
+.composer-tools .search-mode.ant-segmented{font-size:12px}
+.composer-tools .model-name{color:#98a090;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stop-button.ant-btn{display:inline-flex;align-items:center;gap:5px;border-radius:10px;height:34px;color:#7a4a3d;border-color:#ead9d2;background:#fbf1ed}
+.stop-button.ant-btn:hover{color:#6d3e31!important;border-color:#dfc0b5!important;background:#f7e6de!important}
+
+[data-theme="dark"] .message-actions .ant-btn{color:#95a298}
+[data-theme="dark"] .message-actions .ant-btn:hover{color:#d5e8d4!important;background:#26332a!important}
+[data-theme="dark"] .citation-card{border-color:#323b34;background:#1b201c}
+[data-theme="dark"] .citation-index{background:#2c3b30;color:#b5d4b2}
+[data-theme="dark"] .citation-title{color:#c9d6c6}
+[data-theme="dark"] .citation-snippet{color:#89978b}
+[data-theme="dark"] .composer-tools .model-name{color:#7d8b80}
+[data-theme="dark"] .stop-button.ant-btn{color:#e0b3a4;border-color:#4a3530;background:#2b1f1b}
+[data-theme="dark"] .stop-button.ant-btn:hover{color:#f0c9bb!important;border-color:#5a4038!important;background:#37261f!important}

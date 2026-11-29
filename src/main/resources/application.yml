@@ -9,7 +9,7 @@ spring:
   application:
     name: bencao-ai
   datasource:
-    url: ${DB_URL:jdbc:mysql://155.103.159.84:3306/bishe?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC}
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/bishe?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC}
     username: ${DB_USERNAME:}
     password: ${DB_PASSWORD:}
     druid:
@@ -18,6 +18,20 @@ spring:
       max-active: 20
       max-wait: 60000
       time-between-eviction-runs-millis: 60000
+    rag:
+      name: rag-postgres
+      driver-class-name: org.postgresql.Driver
+      url: ${RAG_DB_URL:jdbc:postgresql://127.0.0.1:5432/scope_rag}
+      username: ${RAG_DB_USERNAME:scope_rag}
+      password: ${RAG_DB_PASSWORD:}
+      initial-size: 0
+      min-idle: 0
+      max-active: 5
+      max-wait: 5000
+      connect-timeout: 5000
+      socket-timeout: 30000
+      connection-error-retry-attempts: 0
+      break-after-acquire-failure: true
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
@@ -31,7 +45,7 @@ spring:
     host: ${MAIL_HOST:smtp.example.com}
     port: ${MAIL_PORT:465}
     username: ${MAIL_USERNAME:demo@example.com}
-    password: ${MAIL_PASSWORD:123456}
+    password: ${MAIL_PASSWORD:replace-with-your-smtp-password}
     properties:
       mail.smtp.auth: ${MAIL_SMTP_AUTH:true}
       mail.smtp.ssl.enable: ${MAIL_SSL_ENABLED:true}
@@ -65,13 +79,16 @@ app:
   mail-from: ${MAIL_FROM:}
   mail-from-name: ${MAIL_FROM_NAME:}
   easyimage:
-    upload-url: ${EASYIMAGE_UPLOAD_URL:http://155.103.159.84:40061/api/index.php}
+    upload-url: ${EASYIMAGE_UPLOAD_URL:http://127.0.0.1:40061/api/index.php}
     token: ${EASYIMAGE_TOKEN:}
     timeout: ${EASYIMAGE_TIMEOUT:30s}
+  async:
+    chat-stream-max-concurrent: ${CHAT_STREAM_MAX_CONCURRENT:32}
+    conversation-title-max-concurrent: ${CONVERSATION_TITLE_MAX_CONCURRENT:4}
 
 agent:
   api-key: ${AGENT_API_KEY:}
-  base-url: ${AGENT_BASE_URL:https://ai.entrylk.cn/v1}
+  base-url: ${AGENT_BASE_URL:https://example.com/v1}
   model: ${AGENT_MODEL:gpt-6.2-sol}
   system-prompt: 你是一个友好、准确的中文问答助手。优先使用简体中文回答，结合对话上下文，表达清晰简洁。不确定时明确说明，不编造事实。
   max-history-turns: ${AGENT_MAX_HISTORY_TURNS:10}
@@ -80,13 +97,9 @@ agent:
 rag:
   enabled: ${RAG_ENABLED:true}
   dimensions: ${RAG_EMBEDDING_DIMENSIONS:1024}
-  postgres:
-    url: ${RAG_DB_URL:jdbc:postgresql://155.103.159.84:5432/user_4PME6z}
-    username: ${RAG_DB_USERNAME:user_4PME6z}
-    password: ${RAG_DB_PASSWORD:}
   api-key: ${RAG_EMBEDDING_API_KEY:}
-  base-url: ${RAG_EMBEDDING_BASE_URL:https://maas.qianwenaiapi.com/compatible-mode/v1}
-  embedding-model: ${RAG_EMBEDDING_MODEL:qwen3.7-text-embedding-flash}
+  base-url: ${RAG_EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+  embedding-model: ${RAG_EMBEDDING_MODEL:text-embedding-v3}
   timeout: ${RAG_TIMEOUT:30s}
   chunk-size: ${RAG_CHUNK_SIZE:800}
   chunk-overlap: ${RAG_CHUNK_OVERLAP:120}

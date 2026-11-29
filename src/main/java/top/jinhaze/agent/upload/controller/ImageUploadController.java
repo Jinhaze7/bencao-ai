@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import top.jinhaze.agent.upload.dto.UploadedImage;
 import top.jinhaze.agent.upload.service.ImageUploadService;
 
 @RestController
@@ -19,7 +20,7 @@ public class ImageUploadController {
 
     @PostMapping(value = "/images", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public ImageUploadService.UploadedImage upload(@RequestPart("file") MultipartFile file) {
+    public UploadedImage upload(@RequestPart("file") MultipartFile file) {
         return images.upload(file);
     }
 }

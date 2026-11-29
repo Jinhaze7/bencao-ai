@@ -23,6 +23,7 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.multipart.MultipartFile;
 import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.config.properties.EasyImageProperties;
+import top.jinhaze.agent.upload.dto.UploadedImage;
 
 @Service
 @Slf4j
@@ -41,21 +42,31 @@ public class ImageUploadService {
 
     public UploadedImage upload(MultipartFile file) {
         if (file.isEmpty()) {
-            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "请选择图片文件");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "请选择图片文件");
         }
-        byte[] bytes;
-        try {
-            bytes = file.getBytes();
-        } catch (IOException exception) {
-            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "无法读取图片，请重新选择文件");
-        }
+        byte[] bytes = readBytes(file);
         if (properties.token() == null || properties.token().isBlank()) {
-            throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "图片上传尚未配置，请联系系统管理员");
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "图片上传尚未配置，请联系系统管理员");
         }
 
-        // 文件名及 MIME 由内容签名决定，不信任客户端的扩展名和 Content-Type。
+        // 文件内容以 MIME 魔数识别，不信任客户端提供的扩展名和 Content-Type。
         ImageFormat format = detectFormat(bytes);
         String storageName = UUID.randomUUID() + "." + format.extension();
+        JsonNode response = postImage(bytes, format, storageName);
+        String url = extractUrl(response);
+        // 删除图床地址中的用户信息片段，避免重复存储敏感信息。
+        return new UploadedImage(url, storageName, bytes.length, format.contentType());
+    }
+
+    private byte[] readBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "无法读取图片，请重新选择文件");
+        }
+    }
+
+    private JsonNode postImage(byte[] bytes, ImageFormat format, String storageName) {
         var resource = new ByteArrayResource(bytes) {
             @Override
             public String getFilename() { return storageName; }
@@ -65,46 +76,47 @@ public class ImageUploadService {
         var form = new LinkedMultiValueMap<String, Object>();
         form.add("token", properties.token());
         form.add("image", new HttpEntity<>(resource, headers));
-        JsonNode response;
         try {
-            response = client.post().uri(properties.uploadUrl())
+            return client.post().uri(properties.uploadUrl())
                     .contentType(MediaType.MULTIPART_FORM_DATA).accept(MediaType.APPLICATION_JSON)
                     .body(form).retrieve().body(JsonNode.class);
         } catch (ResourceAccessException exception) {
             for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
                 if (cause instanceof HttpTimeoutException) {
-                    throw ApiException.of(log, HttpStatus.GATEWAY_TIMEOUT, "图片上传超时，请稍后重试");
+                    throw new ApiException(HttpStatus.GATEWAY_TIMEOUT, "图片上传超时，请稍后重试");
                 }
             }
-            throw ApiException.of(log, HttpStatus.BAD_GATEWAY, "暂时无法连接图床，请稍后重试");
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "暂时无法连接图床，请稍后重试");
         } catch (RestClientException exception) {
-            // 不透传上游响应、请求体或异常堆栈，避免泄露 Token。
-            throw ApiException.of(log, HttpStatus.BAD_GATEWAY, "图床服务异常，请稍后重试");
+            // 不透传图床响应体或异常堆栈，避免泄露 Token。
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "图床服务异常，请稍后重试");
         }
+    }
+
+    private String extractUrl(JsonNode response) {
         if (response == null || response.path("code").asInt() != 200
                 || !"success".equals(response.path("result").asText())) {
             if (response != null && "API Closed".equalsIgnoreCase(response.path("message").asText())) {
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "图床尚未开启 API 上传，请联系系统管理员");
             }
-            throw ApiException.of(log, HttpStatus.BAD_GATEWAY, "图床未接受图片，请检查图床配置或稍后重试");
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "图床未接受图片，请检查图床配置或稍后重试");
         }
         String url = response.path("url").asText();
         try {
             if (url.isBlank()) throw new IllegalArgumentException();
             URI image = URI.create(url);
-            // 部分自建图床未配置完整域名，会返回 /i/...；基于上传端点补齐站点地址。
+            // 有些图床返回 /i/... 这样的相对路径，需要基于上传端点补全站点地址。
             if (!image.isAbsolute()) image = properties.uploadUrl().resolve(image);
             if (image.getHost() == null || image.getUserInfo() != null
                     || !("http".equalsIgnoreCase(image.getScheme()) || "https".equalsIgnoreCase(image.getScheme()))) {
                 throw new IllegalArgumentException();
             }
-            url = image.toASCIIString();
+            return image.toASCIIString();
         } catch (IllegalArgumentException exception) {
-            throw ApiException.of(log, HttpStatus.BAD_GATEWAY, "图床返回了无效的图片地址");
+            throw new ApiException(HttpStatus.BAD_GATEWAY, "图床返回了无效的图片地址");
         }
-        // 删除链接具有管理能力，不返回给浏览器。
-        return new UploadedImage(url, storageName, bytes.length, format.contentType());
     }
+
 
     private static ImageFormat detectFormat(byte[] bytes) {
         if (bytes.length >= 8 && Arrays.equals(Arrays.copyOf(bytes, 8),
@@ -122,9 +134,8 @@ public class ImageUploadService {
                 && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P') {
             return new ImageFormat("webp", "image/webp");
         }
-        throw ApiException.of(log, HttpStatus.UNSUPPORTED_MEDIA_TYPE, "仅支持 PNG、JPEG、GIF、WebP 图片");
+        throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "仅支持 PNG、JPEG、GIF、WebP 图片");
     }
 
     private record ImageFormat(String extension, String contentType) {}
-    public record UploadedImage(String url, String name, long size, String contentType) {}
 }

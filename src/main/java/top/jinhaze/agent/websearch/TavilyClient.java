@@ -10,20 +10,21 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import top.jinhaze.agent.common.TextUtils;
 import top.jinhaze.agent.config.properties.TavilyProperties;
 
 /** Thin client for the Tavily Search REST endpoint. */
 @Component
 @Slf4j
 public class TavilyClient {
-    private final TavilyProperties properties;
+    private final TavilyProperties tavilyProperties;
     private final RestClient client;
 
-    public TavilyClient(TavilyProperties properties, RestClient.Builder builder) {
-        this.properties = properties;
+    public TavilyClient(TavilyProperties tavilyProperties, RestClient.Builder builder) {
+        this.tavilyProperties = tavilyProperties;
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
-                .connectTimeout(properties.timeout()).build());
-        factory.setReadTimeout(properties.timeout());
+                .connectTimeout(tavilyProperties.timeout()).build());
+        factory.setReadTimeout(tavilyProperties.timeout());
         this.client = builder.clone().requestFactory(factory).build();
     }
 
@@ -36,20 +37,20 @@ public class TavilyClient {
      * Throws IllegalStateException with a stable message on any transport/parse failure.
      */
     public SearchResponse search(String query) {
-        if (!properties.configured()) {
+        if (!tavilyProperties.configured()) {
             throw new IllegalStateException("联网搜索未配置，请设置 TAVILY_API_KEY");
         }
         long startedAt = System.nanoTime();
         log.info("开始联网搜索：queryLen={}, query={}, depth={}, maxResults={}",
-                query.length(), excerpt(query, 200), properties.searchDepth(), properties.maxResults());
+                query.length(), TextUtils.excerpt(query, 200), tavilyProperties.searchDepth(), tavilyProperties.maxResults());
         try {
             JsonNode response = client.post()
-                    .uri(properties.baseUrl().replaceAll("/+$", "") + "/search")
-                    .headers(headers -> headers.setBearerAuth(properties.apiKey()))
+                    .uri(tavilyProperties.baseUrl().replaceAll("/+$", "") + "/search")
+                    .headers(headers -> headers.setBearerAuth(tavilyProperties.apiKey()))
                     .body(Map.of(
                             "query", query,
-                            "search_depth", properties.searchDepth(),
-                            "max_results", properties.maxResults(),
+                            "search_depth", tavilyProperties.searchDepth(),
+                            "max_results", tavilyProperties.maxResults(),
                             "include_answer", true))
                     .retrieve().body(JsonNode.class);
             if (response == null) {
@@ -94,23 +95,18 @@ public class TavilyClient {
             root = root.getCause();
         }
         log.error("联网搜索请求失败：queryLen={}, query={}, 耗时={}ms, type={}, rootCause={}, httpStatus={}",
-                query.length(), excerpt(query, 200), elapsedMillis(startedAt),
+                query.length(), TextUtils.excerpt(query, 200), elapsedMillis(startedAt),
                 exception.getClass().getSimpleName(),
                 root == exception ? "-" : root.getClass().getSimpleName(),
                 status == null ? "-" : status);
     }
 
-    private static String excerpt(String text, int max) {
-        if (text == null) return "(empty)";
-        String stripped = text.replaceAll("\\s+", " ").strip();
-        return stripped.length() <= max ? stripped : stripped.substring(0, max) + "…";
-    }
 
     private long elapsedMillis(long startedAt) {
         return (System.nanoTime() - startedAt) / 1_000_000;
     }
 
     public int maxResultChars() {
-        return properties.maxResultChars();
+        return tavilyProperties.maxResultChars();
     }
 }

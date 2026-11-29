@@ -39,6 +39,7 @@ CREATE TABLE `chat_message` (
     `seq_no` INT UNSIGNED NOT NULL COMMENT '对话内的消息序号，从1开始',
     `role` VARCHAR(16) NOT NULL COMMENT '消息角色：user用户消息，assistant助手回复',
     `content` LONGTEXT NOT NULL COMMENT '消息正文',
+    `citations` LONGTEXT NULL COMMENT '结构化引用来源 JSON 数组（知识库/联网来源，按编号排序）',
     `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_message_conversation_seq` (`conversation_id`, `seq_no`),
@@ -71,3 +72,4 @@ CREATE TABLE `rag_chunk` (
         REFERENCES `rag_document` (`id`) ON DELETE CASCADE,
     CONSTRAINT `ck_rag_chunk_number` CHECK (`chunk_number` > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='RAG 文档分块正文（业务库）';
+

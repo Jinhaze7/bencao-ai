@@ -7,15 +7,23 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.servlet.config.annotation.AsyncSupportConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import top.jinhaze.agent.config.properties.AsyncProperties;
 
 @Configuration
 @EnableAsync
 @EnableScheduling
 public class ChatAsyncConfiguration implements WebMvcConfigurer {
+    private final AsyncProperties async;
+
+    public ChatAsyncConfiguration(AsyncProperties async) {
+        this.async = async;
+    }
+
     @Bean(destroyMethod = "close")
     public SimpleAsyncTaskExecutor chatStreamExecutor() {
         var executor = new SimpleAsyncTaskExecutor("chat-stream-");
         executor.setVirtualThreads(true);
+        executor.setConcurrencyLimit(async.chatStreamMaxConcurrent());
         executor.setTaskTerminationTimeout(5_000);
         return executor;
     }
@@ -31,7 +39,9 @@ public class ChatAsyncConfiguration implements WebMvcConfigurer {
     public SimpleAsyncTaskExecutor conversationTitleExecutor() {
         var executor = new SimpleAsyncTaskExecutor("conversation-title-");
         executor.setVirtualThreads(true);
+        executor.setConcurrencyLimit(async.conversationTitleMaxConcurrent());
         executor.setTaskTerminationTimeout(5_000);
+        executor.setTaskDecorator(new MdcTaskDecorator());
         return executor;
     }
 }

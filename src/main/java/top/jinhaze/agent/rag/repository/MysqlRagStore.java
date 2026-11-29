@@ -6,6 +6,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import top.jinhaze.agent.config.properties.RagProperties;
+import top.jinhaze.agent.rag.dto.ChunkDetail;
+import top.jinhaze.agent.rag.dto.DocumentInfo;
 import top.jinhaze.agent.rag.service.RagService;
 
 /** MySQL is the source of truth for RAG documents, metadata and chunk text. */
@@ -15,9 +17,17 @@ public class MysqlRagStore {
     private final JdbcTemplate jdbc;
     private final RagProperties properties;
     public MysqlRagStore(JdbcTemplate jdbc, RagProperties properties) { this.jdbc = jdbc; this.properties = properties; }
-    public List<RagService.DocumentInfo> list() {
+    public List<DocumentInfo> list() {
         return jdbc.query("SELECT id, name, chunk_count FROM rag_document ORDER BY created_at DESC, id",
-                (rs, row) -> new RagService.DocumentInfo(rs.getString("id"), rs.getString("name"), rs.getInt("chunk_count")));
+                (rs, row) -> new DocumentInfo(rs.getString("id"), rs.getString("name"), rs.getInt("chunk_count")));
+    }
+    public boolean exists(String id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM rag_document WHERE id = ?)", Boolean.class, id));
+    }
+    public List<ChunkDetail> chunks(String id) {
+        return jdbc.query("SELECT chunk_number, content FROM rag_chunk WHERE document_id = ? ORDER BY chunk_number",
+                (rs, row) -> new ChunkDetail(rs.getInt("chunk_number"), rs.getString("content")), id);
     }
     public boolean hasDocuments() { return Boolean.TRUE.equals(jdbc.queryForObject("""
             SELECT EXISTS (SELECT 1 FROM rag_document WHERE embedding_model = ? AND embedding_base_url = ? AND embedding_dimensions = ?)

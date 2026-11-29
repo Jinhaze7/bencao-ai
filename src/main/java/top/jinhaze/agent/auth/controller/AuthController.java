@@ -1,13 +1,10 @@
 package top.jinhaze.agent.auth.controller;
 
-import lombok.RequiredArgsConstructor;
 import cn.dev33.satoken.stp.SaLoginModel;
 import cn.dev33.satoken.stp.StpUtil;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -16,13 +13,23 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import top.jinhaze.agent.auth.dto.ChangePasswordRequest;
+import top.jinhaze.agent.auth.dto.EmailRequest;
+import top.jinhaze.agent.auth.dto.LoginRequest;
+import top.jinhaze.agent.auth.dto.PasswordResetRequest;
+import top.jinhaze.agent.auth.dto.RegisterRequest;
+import top.jinhaze.agent.auth.dto.UpdateProfileRequest;
 import top.jinhaze.agent.auth.service.EmailVerificationService;
+import top.jinhaze.agent.auth.service.VerificationPurpose;
+import top.jinhaze.agent.common.ApiException;
 import top.jinhaze.agent.user.model.SessionUser;
+import top.jinhaze.agent.user.model.UserAccount;
 import top.jinhaze.agent.user.service.UserService;
 
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
+@Slf4j
 public class AuthController {
     private final UserService users;
     private final EmailVerificationService verification;
@@ -44,12 +51,25 @@ public class AuthController {
     }
 
     /**
-     * 向指定邮箱发送注册验证码。
+     * 向指定邮箱发送验证码，支持注册与找回密码两种用途。
      */
     @PostMapping("/email-code")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void emailCode(@Valid @RequestBody EmailRequest request) {
-        verification.send(request.email());
+        VerificationPurpose purpose = parseEmailCodePurpose(request.purpose());
+        if (purpose == VerificationPurpose.RESET_PASSWORD) {
+            users.requireActiveByEmail(request.email());
+        }
+        verification.send(request.email(), purpose);
+    }
+
+    /**
+     * 向当前登录用户的注册邮箱发送修改密码验证码。
+     */
+    @PostMapping("/password/email-code")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePasswordEmailCode() {
+        verification.send(users.currentUser().email(), VerificationPurpose.CHANGE_PASSWORD);
     }
 
     /**
@@ -59,7 +79,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public SessionUser register(@Valid @RequestBody RegisterRequest request) {
         users.assertEmailAvailable(request.email());
-        verification.verifyAndConsume(request.email(), request.code());
+        verification.verifyAndConsume(request.email(), request.code(), VerificationPurpose.REGISTER);
         return users.createRegularUser(request.username(), request.email(), request.password());
     }
 
@@ -85,16 +105,44 @@ public class AuthController {
         StpUtil.logout();
     }
 
-    public record EmailRequest(@NotBlank @Email @Size(max = 254) String email) {}
-    public record UpdateProfileRequest(
-            @NotBlank @Size(max = 64) String username,
-            @Size(max = 2048) String avatarUrl) {}
-    public record LoginRequest(
-            @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(max = 72) String password) {}
-    public record RegisterRequest(
-            @NotBlank @Size(max = 64) String username,
-            @NotBlank @Email @Size(max = 254) String email,
-            @NotBlank @Size(min = 8, max = 72) String password,
-            @NotBlank @Pattern(regexp = "[0-9]{6}", message = "验证码必须为6位数字") String code) {}
+    /**
+     * 修改当前登录用户的密码，需校验发送到注册邮箱的验证码。
+     * 修改成功后所有会话被强制下线，需重新登录。
+     */
+    @PutMapping("/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@Valid @RequestBody ChangePasswordRequest request) {
+        SessionUser current = users.currentUser();
+        verification.verifyAndConsume(current.email(), request.code(), VerificationPurpose.CHANGE_PASSWORD);
+        users.changePassword(current.id(), request.password());
+    }
+
+    /**
+     * 找回密码：校验邮箱验证码后重置为新密码。
+     */
+    @PostMapping("/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody PasswordResetRequest request) {
+        UserAccount account = users.requireActiveByEmail(request.email());
+        verification.verifyAndConsume(request.email(), request.code(), VerificationPurpose.RESET_PASSWORD);
+        users.changePassword(account.id(), request.password());
+    }
+
+    /**
+     * 公共验证码接口仅允许注册与找回密码用途；修改密码验证码走受保护的专属接口。
+     */
+    private VerificationPurpose parseEmailCodePurpose(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return VerificationPurpose.REGISTER;
+        }
+        String value = raw.strip();
+        if ("register".equalsIgnoreCase(value)) {
+            return VerificationPurpose.REGISTER;
+        }
+        if ("reset-password".equalsIgnoreCase(value)) {
+            return VerificationPurpose.RESET_PASSWORD;
+        }
+        throw new ApiException(HttpStatus.BAD_REQUEST, "不支持的验证码用途");
+    }
+
 }

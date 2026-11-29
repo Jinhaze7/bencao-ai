@@ -1,8 +1,4 @@
 package top.jinhaze.agent.config;
-import top.jinhaze.agent.config.properties.AgentProperties;
-import top.jinhaze.agent.config.properties.TavilyProperties;
-import top.jinhaze.agent.websearch.WebSearchTools;
-
 import io.agentscope.core.model.ExecutionConfig;
 import io.agentscope.core.model.GenerateOptions;
 import io.agentscope.core.tool.Toolkit;
@@ -10,6 +6,9 @@ import io.agentscope.extensions.model.openai.OpenAIChatModel;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import top.jinhaze.agent.config.properties.AgentProperties;
+import top.jinhaze.agent.config.properties.TavilyProperties;
+import top.jinhaze.agent.websearch.WebSearchTools;
 
 @Configuration
 @Slf4j
@@ -38,12 +37,12 @@ public class AgentConfiguration {
      * Tavily API key is configured, so an unconfigured deployment behaves exactly as before.
      */
     @Bean
-    public Toolkit agentToolkit(TavilyProperties tavily, WebSearchTools webSearchTools) {
+    public Toolkit agentToolkit(TavilyProperties tavilyProperties, WebSearchTools webSearchTools) {
         Toolkit toolkit = new Toolkit();
-        if (tavily.configured()) {
+        if (tavilyProperties.configured()) {
             toolkit.registerTool(webSearchTools);
             log.info("联网搜索工具已注册：depth={}, maxResults={}, timeout={}",
-                    tavily.searchDepth(), tavily.maxResults(), tavily.timeout());
+                    tavilyProperties.searchDepth(), tavilyProperties.maxResults(), tavilyProperties.timeout());
         } else {
             log.info("联网搜索未启用（未配置有效的 TAVILY_API_KEY）");
         }

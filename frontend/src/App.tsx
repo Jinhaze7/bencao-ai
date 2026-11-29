@@ -1,18 +1,19 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { UIEvent } from 'react';
-import { App as AntApp, Button, Spin, Tooltip } from 'antd';
+import { App as AntApp, Button, Input, Modal, Spin, Tooltip } from 'antd';
 import { MenuOutlined } from '@ant-design/icons';
 import type { SenderRef } from '@ant-design/x/es/sender/interface';
-import { ApiError, errorMessage, request, streamReply } from './api';
+import { ApiError, errorMessage, regenerateStream, request, streamReply } from './api';
 import AuthDialog from './components/auth/AuthDialog';
 import ProfileDialog from './components/auth/ProfileDialog';
+import ChangePasswordDialog from './components/auth/ChangePasswordDialog';
 import Sidebar from './components/layout/Sidebar';
 import SidebarShell from './components/layout/SidebarShell';
 import ChatWorkspace from './components/chat/ChatWorkspace';
 import type { ChatWorkspaceHandle } from './components/chat/ChatWorkspace';
 import { SIDEBAR_STORAGE_KEY, clampSidebarWidth, isAbort, savedSidebar } from './utils';
 import { useTheme } from './theme';
-import type { AdminSection, ChatMessage, ChatState, Conversation, ConversationDetail, ConversationPage, SessionUser } from './types';
+import type { AdminSection, ChatMessage, ChatState, Conversation, ConversationDetail, ConversationPage, SessionUser, WebSearchMode } from './types';
 import { navigate, usePathname } from './router';
 
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
@@ -34,8 +35,13 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
+  const [webSearch, setWebSearch] = useState<WebSearchMode>('AUTO');
+  const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [renaming, setRenaming] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarSettings, setSidebarSettings] = useState(savedSidebar);
   const senderRef = useRef<SenderRef>(null);
@@ -43,8 +49,10 @@ export default function App() {
   const sendLock = useRef(false);
   const skipLoad = useRef<number | null>(null);
   const generatedTitles = useRef(new Map<number, string>());
+  const streamAbort = useRef<AbortController | null>(null);
   const userId = user?.id ?? null;
   const busy = initializing || workspaceLoading || loadingConversation || sending;
+  const webSearchConfigured = configuration?.webSearchConfigured ?? false;
   const pathname = usePathname();
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const adminSection: AdminSection = pathname.startsWith('/admin/users') ? 'users' : 'knowledge';
@@ -84,6 +92,7 @@ export default function App() {
     setActiveId(null);
     setMessages([]);
     setConfiguration(null);
+    setWebSearch('AUTO');
   }, []);
 
   const reportError = useCallback((reason: unknown) => {
@@ -217,6 +226,21 @@ export default function App() {
     senderRef.current?.focus();
   }
 
+  function stopGeneration() {
+    streamAbort.current?.abort();
+  }
+
+  function copyAnswer(content: string) {
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(content).then(
+        () => void toast.success('已复制回答'),
+        () => void toast.error('复制失败，请手动复制'),
+      );
+    } else {
+      void toast.error('当前浏览器不支持一键复制');
+    }
+  }
+
   async function submit(value: string) {
     const question = value.trim();
     if (!question || sendLock.current || busy) return;
@@ -230,6 +254,8 @@ export default function App() {
     setDraft('');
     const questionId = `user-${crypto.randomUUID()}`;
     const pendingId = `pending-${crypto.randomUUID()}`;
+    const controller = new AbortController();
+    streamAbort.current = controller;
     let succeeded = false;
     try {
       let id = activeId;
@@ -242,24 +268,105 @@ export default function App() {
       }
       if (messages.length === 0) workspaceRef.current?.captureStartBounds();
       setMessages(list => [...list, { id: questionId, role: 'user', content: question }, { id: pendingId, role: 'assistant', content: '', state: 'pending' }]);
-      const reply = await streamReply(id, question, delta => {
+      const result = await streamReply(id, question, delta => {
         setMessages(list => list.map(item => item.id === pendingId
           ? { ...item, content: item.content + delta, state: undefined } : item));
-      });
+      }, webSearch, controller.signal);
       setMessages(list => list.map(item => item.id === pendingId
-        ? { ...item, content: reply, state: undefined } : item));
+        ? { ...item, content: result.reply, citations: result.citations, state: undefined } : item));
       succeeded = true;
     } catch (reason) {
-      setMessages(list => list.filter(item => item.id !== questionId && item.id !== pendingId));
-      setDraft(current => current || question);
-      reportError(reason);
+      if (isAbort(reason)) {
+        // 停止生成：保留已生成的部分内容，未生成内容时移除占位气泡。
+        setMessages(list => list.flatMap(item => {
+          if (item.id !== pendingId) return [item];
+          return item.content ? [{ ...item, state: undefined }] : [];
+        }));
+        setNotice('已停止生成，本次回答未保存。');
+      } else {
+        setMessages(list => list.filter(item => item.id !== questionId && item.id !== pendingId));
+        setDraft(current => current || question);
+        reportError(reason);
+      }
     } finally {
+      streamAbort.current = null;
       sendLock.current = false;
       setSending(false);
     }
     if (succeeded) {
       try { await refreshConversations(); } catch (reason) { reportError(reason); }
       senderRef.current?.focus();
+    }
+  }
+
+  async function regenerateAnswer() {
+    if (sendLock.current || busy || sending) return;
+    if (!user || user.role !== 0) return;
+    if (!configuration?.configured) { setNotice('模型尚未配置，请在服务端配置 API Key 后重启服务。'); return; }
+    if (activeId === null) return;
+    let lastAssistant = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === 'assistant') { lastAssistant = i; break; }
+    }
+    if (lastAssistant < 0) return;
+    const target = messages[lastAssistant];
+    const pendingId = target.id;
+    const controller = new AbortController();
+    streamAbort.current = controller;
+    sendLock.current = true;
+    setSending(true);
+    setNotice('');
+    let succeeded = false;
+    try {
+      setMessages(list => list.map(item => item.id === pendingId
+        ? { ...item, content: '', citations: [], state: 'pending' } : item));
+      const result = await regenerateStream(activeId, delta => {
+        setMessages(list => list.map(item => item.id === pendingId
+          ? { ...item, content: item.content + delta, state: undefined } : item));
+      }, webSearch, controller.signal);
+      setMessages(list => list.map(item => item.id === pendingId
+        ? { ...item, content: result.reply, citations: result.citations, state: undefined } : item));
+      succeeded = true;
+    } catch (reason) {
+      if (isAbort(reason)) {
+        setMessages(list => list.map(item => item.id === pendingId ? target : item));
+        setNotice('已停止生成，保留原回答。');
+      } else {
+        setMessages(list => list.map(item => item.id === pendingId ? target : item));
+        reportError(reason);
+      }
+    } finally {
+      streamAbort.current = null;
+      sendLock.current = false;
+      setSending(false);
+    }
+    if (succeeded) {
+      try { await refreshConversations(); } catch (reason) { reportError(reason); }
+    }
+  }
+
+  function openRename(id: number) {
+    const target = conversations.find(item => item.id === id);
+    if (!target) return;
+    setRenameTarget(target);
+    setRenameValue(target.title);
+  }
+
+  async function saveRename() {
+    if (!renameTarget) return;
+    const title = renameValue.trim();
+    if (!title) { void toast.warning('标题不能为空'); return; }
+    if (title === renameTarget.title) { setRenameTarget(null); return; }
+    setRenaming(true);
+    try {
+      const updated = await request<Conversation>(`/api/chat/conversations/${renameTarget.id}`, { method: 'PATCH', body: { title } });
+      setConversations(list => list.map(item => item.id === updated.id ? updated : item));
+      setRenameTarget(null);
+      void toast.success('对话已重命名');
+    } catch (reason) {
+      reportError(reason);
+    } finally {
+      setRenaming(false);
     }
   }
 
@@ -305,15 +412,27 @@ export default function App() {
     try { await loadWorkspace(account); } catch (reason) { reportError(reason); }
   }
 
+  function handlePasswordChanged() {
+    // 修改密码成功后服务端已强制所有会话下线，本地直接清理并引导重新登录。
+    setPasswordOpen(false);
+    setProfileOpen(false);
+    setUser(null);
+    clearWorkspace();
+    setDraft('');
+    setNotice('');
+    void toast.success('密码已修改，请使用新密码重新登录');
+    setAuthOpen(true);
+  }
+
   const activeTitle = conversations.find(item => item.id === activeId)?.title || '新对话';
-  const sidebar = <Sidebar user={user} initializing={initializing} workspaceLoading={workspaceLoading} busy={busy} conversations={conversations} activeId={activeId} hasMore={hasMore} loadingMore={loadingMore} themeMode={themeMode} onThemeModeChange={setThemeMode} onToggleSidebar={toggleSidebar} onStartNewChat={startNewChat} onHistoryScroll={onHistoryScroll} onLoadMore={() => void loadMoreConversations()} onSelect={id => { setActiveId(id); setNotice(''); setDrawerOpen(false); }} onDelete={deleteConversation} onProfile={() => { setDrawerOpen(false); setProfileOpen(true); }} onLogout={() => void logout()} onLogin={() => setAuthOpen(true)} />;
+  const sidebar = <Sidebar user={user} initializing={initializing} workspaceLoading={workspaceLoading} busy={busy} conversations={conversations} activeId={activeId} hasMore={hasMore} loadingMore={loadingMore} themeMode={themeMode} onThemeModeChange={setThemeMode} onToggleSidebar={toggleSidebar} onStartNewChat={startNewChat} onHistoryScroll={onHistoryScroll} onLoadMore={() => void loadMoreConversations()} onSelect={id => { setActiveId(id); setNotice(''); setDrawerOpen(false); }} onDelete={deleteConversation} onRename={openRename} onProfile={() => { setDrawerOpen(false); setProfileOpen(true); }} onChangePassword={() => { setDrawerOpen(false); setPasswordOpen(true); }} onLogout={() => void logout()} onLogin={() => setAuthOpen(true)} />;
 
   const adminFallback = <div className="app-shell"><main className="main-panel" style={{ alignItems: 'center', justifyContent: 'center' }}><Spin size="large" /></main></div>;
 
   return <>
     {user !== null && user.role !== 0
       ? <Suspense fallback={adminFallback}>
-          <AdminLayout user={user} section={adminSection} themeMode={themeMode} onThemeModeChange={setThemeMode} onNavigate={key => navigate(key === 'users' ? '/admin/users' : '/admin/knowledge')} onProfile={() => setProfileOpen(true)} onLogout={() => void logout()} />
+          <AdminLayout user={user} section={adminSection} themeMode={themeMode} onThemeModeChange={setThemeMode} onNavigate={key => navigate(key === 'users' ? '/admin/users' : '/admin/knowledge')} onProfile={() => setProfileOpen(true)} onChangePassword={() => setPasswordOpen(true)} onLogout={() => void logout()} />
         </Suspense>
       : <div className="app-shell">
         <SidebarShell collapsed={sidebarSettings.collapsed} width={sidebarSettings.width} drawerOpen={drawerOpen} onWidthChange={width => setSidebarSettings(current => ({ ...current, width }))} onDrawerClose={() => setDrawerOpen(false)}>{sidebar}</SidebarShell>
@@ -323,10 +442,25 @@ export default function App() {
               <Button className="sidebar-toggle" type="text" icon={<img src="/icons/sidebar-toggle.svg" width={24} height={24} alt="" />} aria-label="展开对话列表" aria-expanded={false} aria-controls="conversation-sidebar" onClick={toggleSidebar} />
             </Tooltip>}
             <Button className="mobile-menu" type="text" icon={<MenuOutlined />} aria-label="打开对话列表" onClick={() => setDrawerOpen(true)} /><img className="mobile-brand" src="/icon.svg" alt="" /><span className="conversation-title" title={activeTitle}>{activeTitle}</span></div></header>
-          <ChatWorkspace ref={workspaceRef} user={user} initializing={initializing} workspaceLoading={workspaceLoading} loadingConversation={loadingConversation} messages={messages} sending={sending} notice={notice} configuration={configuration} draft={draft} busy={busy} senderRef={senderRef} onDraftChange={setDraft} onSubmit={submit} onNoticeClose={() => setNotice('')} />
+          <ChatWorkspace ref={workspaceRef} user={user} initializing={initializing} workspaceLoading={workspaceLoading} loadingConversation={loadingConversation} messages={messages} sending={sending} notice={notice} configuration={configuration} draft={draft} busy={busy} webSearch={webSearch} webSearchConfigured={webSearchConfigured} senderRef={senderRef} onDraftChange={setDraft} onSubmit={submit} onWebSearchChange={setWebSearch} onStop={stopGeneration} onCopy={copyAnswer} onRegenerate={() => void regenerateAnswer()} onNoticeClose={() => setNotice('')} />
         </main>
       </div>}
     <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onSuccess={account => void loggedIn(account)} />
     {user && <ProfileDialog open={profileOpen} user={user} onClose={() => setProfileOpen(false)} onSuccess={account => { setUser(account); setProfileOpen(false); void toast.success('个人信息已更新'); }} onSessionExpired={reason => { setProfileOpen(false); reportError(reason); }} />}
+    {user && <ChangePasswordDialog open={passwordOpen} user={user} onClose={() => setPasswordOpen(false)} onPasswordChanged={handlePasswordChanged} onSessionExpired={reason => { setPasswordOpen(false); reportError(reason); }} />}
+    <Modal
+      open={renameTarget !== null}
+      title="重命名对话"
+      centered
+      okText="保存"
+      cancelText="取消"
+      confirmLoading={renaming}
+      okButtonProps={{ disabled: !renameValue.trim() || renaming }}
+      onCancel={() => setRenameTarget(null)}
+      onOk={() => void saveRename()}
+    >
+      <Input value={renameValue} maxLength={40} showCount placeholder="输入对话标题" onChange={event => setRenameValue(event.target.value)} autoFocus />
+    </Modal>
   </>;
 }
+

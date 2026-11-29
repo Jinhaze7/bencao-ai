@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import type { SenderRef } from '@ant-design/x/es/sender/interface';
 import ChatMessages from './ChatMessages';
 import Composer from './Composer';
-import type { ChatMessage, ChatState, SessionUser } from '../../types';
+import type { ChatMessage, ChatState, SessionUser, WebSearchMode } from '../../types';
 
 export interface ChatWorkspaceHandle { captureStartBounds: () => void; }
 
@@ -18,11 +18,17 @@ const ChatWorkspace = forwardRef<ChatWorkspaceHandle, {
   configuration: ChatState | null;
   draft: string;
   busy: boolean;
+  webSearch: WebSearchMode;
+  webSearchConfigured: boolean;
   senderRef: RefObject<SenderRef | null>;
   onDraftChange: (value: string) => void;
   onSubmit: (value: string) => void;
+  onWebSearchChange: (mode: WebSearchMode) => void;
+  onStop: () => void;
+  onCopy: (content: string) => void;
+  onRegenerate: () => void;
   onNoticeClose: () => void;
-}>(function ChatWorkspace({ user, initializing, workspaceLoading, loadingConversation, messages, sending, notice, configuration, draft, busy, senderRef, onDraftChange, onSubmit, onNoticeClose }, ref) {
+}>(function ChatWorkspace({ user, initializing, workspaceLoading, loadingConversation, messages, sending, notice, configuration, draft, busy, webSearch, webSearchConfigured, senderRef, onDraftChange, onSubmit, onWebSearchChange, onStop, onCopy, onRegenerate, onNoticeClose }, ref) {
   const composerRef = useRef<HTMLDivElement>(null);
   const composerStartBounds = useRef<DOMRect | null>(null);
   const composerAnimation = useRef<Animation | null>(null);
@@ -63,8 +69,8 @@ const ChatWorkspace = forwardRef<ChatWorkspaceHandle, {
   }, [emptyChat]);
 
   return <div className={`chat-workspace${emptyChat ? ' is-empty' : ''}`}>
-    <ChatMessages user={user} messages={messages} sending={sending} />
-    <Composer composerRef={composerRef} senderRef={senderRef} notice={notice} configuration={configuration} draft={draft} disabled={initializing || workspaceLoading || loadingConversation} sending={sending} user={user} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onNoticeClose={onNoticeClose} />
+    <ChatMessages user={user} messages={messages} sending={sending} onCopy={onCopy} onRegenerate={onRegenerate} />
+    <Composer composerRef={composerRef} senderRef={senderRef} notice={notice} configuration={configuration} draft={draft} disabled={initializing || workspaceLoading || loadingConversation} sending={sending} user={user} busy={busy} webSearch={webSearch} webSearchConfigured={webSearchConfigured} onDraftChange={onDraftChange} onSubmit={onSubmit} onWebSearchChange={onWebSearchChange} onStop={onStop} onNoticeClose={onNoticeClose} />
   </div>;
 });
 

@@ -3,9 +3,8 @@ package top.jinhaze.agent.chat.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.Data;
-
 import java.time.LocalDateTime;
+import lombok.Data;
 
 /**
  * chat_message 表对应的 MyBatis-Plus 实体。
@@ -19,5 +18,6 @@ public class ChatMessage {
     private Integer seqNo;
     private String role;
     private String content;
+    private String citations;
     private LocalDateTime createdAt;
 }

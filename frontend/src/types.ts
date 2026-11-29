@@ -1,5 +1,14 @@
 export type AdminSection = 'knowledge' | 'users';
 
+export type WebSearchMode = 'AUTO' | 'ON' | 'OFF';
+
+export interface Citation {
+  type: 'knowledge' | 'web';
+  title: string;
+  url: string | null;
+  snippet: string;
+}
+
 export interface SessionUser {
   id: number;
   username: string;
@@ -20,6 +29,7 @@ export interface AdminUser {
 export interface ChatState {
   model: string;
   configured: boolean;
+  webSearchConfigured: boolean;
 }
 
 export interface Conversation {
@@ -40,6 +50,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   state?: 'pending';
+  citations?: Citation[];
 }
 
 export interface ConversationDetail {

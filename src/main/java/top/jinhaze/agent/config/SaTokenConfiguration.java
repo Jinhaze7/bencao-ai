@@ -23,7 +23,7 @@ public class SaTokenConfiguration implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new SaInterceptor(handler -> SaRouter.match("/api/**")
                 // logout 只需注销会话，无需校验身份，交由控制器幂等处理。
-                .notMatch("/api/auth/login", "/api/auth/register", "/api/auth/email-code", "/api/auth/logout")
+                .notMatch("/api/auth/login", "/api/auth/register", "/api/auth/email-code", "/api/auth/logout", "/api/auth/password/reset")
                 .check(route -> StpUtil.checkLogin())))
                 .addPathPatterns("/api/**");
     }

@@ -3,6 +3,8 @@ package top.jinhaze.agent.auth.service;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -14,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
@@ -49,6 +52,7 @@ public class EmailVerificationService {
     private final JavaMailSender mail;
     private final String sender;
     private final String senderName;
+    private final String htmlTemplate;
 
     public EmailVerificationService(StringRedisTemplate redis, JavaMailSender mail,
             @Value("${app.mail-from:}") String sender,
@@ -57,17 +61,18 @@ public class EmailVerificationService {
         this.mail = mail;
         this.sender = sender;
         this.senderName = senderName;
+        this.htmlTemplate = loadHtmlTemplate();
     }
 
-    public void send(String rawEmail) {
+    public void send(String rawEmail, VerificationPurpose purpose) {
         if (sender.isBlank()) {
-            throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "注册邮件尚未配置，请联系系统管理员");
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "邮件服务尚未配置，请联系系统管理员");
         }
         String email = UserService.normalizeEmail(rawEmail);
-        String key = codeKey(email);
-        String cooldown = "herbal:register:cooldown:" + email;
+        String key = codeKey(email, purpose);
+        String cooldown = cooldownKey(email, purpose);
         if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(cooldown, "1", Duration.ofSeconds(60)))) {
-            throw ApiException.of(log, HttpStatus.TOO_MANY_REQUESTS, "验证码发送过于频繁，请60秒后重试");
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "验证码发送过于频繁，请60秒后重试");
         }
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         redis.execute(SAVE, List.of(key), digest(email, code));
@@ -78,71 +83,51 @@ public class EmailVerificationService {
                     ? new InternetAddress(sender)
                     : new InternetAddress(sender, senderName, StandardCharsets.UTF_8.name()));
             helper.setTo(email);
-            helper.setSubject("本草AI 注册验证码");
-            helper.setText("你的注册验证码是：" + code + "\n验证码5分钟内有效，请勿向他人泄露。\n如非本人操作，请忽略此邮件。",
-                    buildHtml(code));
+            helper.setSubject(purpose.subject());
+            helper.setText(buildText(code, purpose), buildHtml(code, purpose));
             mail.send(message);
         } catch (MailException | MessagingException | UnsupportedEncodingException exception) {
             redis.delete(List.of(key, cooldown));
-            throw ApiException.of(log, HttpStatus.SERVICE_UNAVAILABLE, "验证码邮件发送失败，请稍后重试", exception);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "验证码邮件发送失败，请稍后重试", exception);
         }
     }
 
-    public void verifyAndConsume(String rawEmail, String code) {
+    public void verifyAndConsume(String rawEmail, String code, VerificationPurpose purpose) {
         String email = UserService.normalizeEmail(rawEmail);
-        Long result = redis.execute(VERIFY, List.of(codeKey(email)), digest(email, code));
+        Long result = redis.execute(VERIFY, List.of(codeKey(email, purpose)), digest(email, code));
         if (!Long.valueOf(1).equals(result)) {
-            throw ApiException.of(log, HttpStatus.BAD_REQUEST, "验证码不正确、已失效或尝试次数过多");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "验证码不正确、已失效或尝试次数过多");
         }
     }
 
-    private static String buildHtml(String code) {
-        return """
-                <!DOCTYPE html>
-                <html lang="zh-CN">
-                <head>
-                  <meta charset="UTF-8">
-                  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-                  <title>本草AI 注册验证码</title>
-                </head>
-                <body style="margin:0;padding:0;background-color:#f4f7f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;">
-                  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f7f4;padding:32px 0;">
-                    <tr>
-                      <td align="center">
-                        <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="width:480px;max-width:92%;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 6px 24px rgba(31,77,52,0.08);">
-                          <tr>
-                            <td style="background:linear-gradient(135deg,#1f7a4d,#2fa86a);padding:28px 32px;color:#ffffff;">
-                              <div style="font-size:20px;font-weight:700;letter-spacing:1px;">本草AI</div>
-                              <div style="margin-top:6px;font-size:13px;opacity:0.85;">中药材智能问答与知识库</div>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:32px;">
-                              <p style="margin:0 0 8px;font-size:16px;color:#1f3d2e;font-weight:600;">你好，</p>
-                              <p style="margin:0 0 24px;font-size:14px;line-height:1.7;color:#5b6b62;">你正在注册本草AI账号，请使用以下验证码完成验证：</p>
-                              <div style="text-align:center;margin:0 0 24px;">
-                                <span style="display:inline-block;padding:16px 28px;background-color:#eef7f1;border:1px dashed #2fa86a;border-radius:12px;font-size:32px;font-weight:700;letter-spacing:8px;color:#1f7a4d;">{{code}}</span>
-                              </div>
-                              <p style="margin:0 0 8px;font-size:13px;line-height:1.7;color:#8a978f;">验证码 5 分钟内有效，请勿向他人泄露。</p>
-                              <p style="margin:0;font-size:13px;line-height:1.7;color:#8a978f;">如非本人操作，请忽略此邮件。</p>
-                            </td>
-                          </tr>
-                          <tr>
-                            <td style="padding:18px 32px;background-color:#f7faf8;border-top:1px solid #e8f0eb;text-align:center;font-size:12px;color:#a3b0a8;">
-                              本邮件由系统自动发送，请勿直接回复
-                            </td>
-                          </tr>
-                        </table>
-                      </td>
-                    </tr>
-                  </table>
-                </body>
-                </html>
-                """.replace("{{code}}", code);
+    private static String buildText(String code, VerificationPurpose purpose) {
+        return purpose.intro() + "，" + purpose.action() + "\n验证码：" + code
+                + "\n验证码5分钟内有效，请勿向他人泄露。\n如非本人操作，请忽略此邮件。";
     }
 
-    private static String codeKey(String email) {
-        return "herbal:register:code:" + email;
+    private String buildHtml(String code, VerificationPurpose purpose) {
+        return htmlTemplate
+                .replace("{{subject}}", purpose.subject())
+                .replace("{{intro}}", purpose.intro())
+                .replace("{{action}}", purpose.action())
+                .replace("{{code}}", code);
+    }
+
+    private static String loadHtmlTemplate() {
+        try {
+            return new ClassPathResource("templates/email-verification.html")
+                    .getContentAsString(StandardCharsets.UTF_8);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("读取邮件模板失败", exception);
+        }
+    }
+
+    private static String codeKey(String email, VerificationPurpose purpose) {
+        return purpose.keyPrefix() + ":code:" + email;
+    }
+
+    private static String cooldownKey(String email, VerificationPurpose purpose) {
+        return purpose.keyPrefix() + ":cooldown:" + email;
     }
 
     private static String digest(String email, String code) {

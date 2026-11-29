@@ -1,17 +1,16 @@
 package top.jinhaze.agent.rag.repository;
-import top.jinhaze.agent.config.properties.RagProperties;
-
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.http.HttpClient;
-import lombok.extern.slf4j.Slf4j;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import top.jinhaze.agent.common.ApiException;
+import top.jinhaze.agent.config.properties.RagProperties;
 
 /** OpenAI-compatible embedding endpoint, independently configured from the chat model. */
 @Component

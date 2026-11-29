@@ -31,4 +31,24 @@ public interface ChatConversationMapper extends BaseMapper<ChatConversation> {
             """)
     int updateTitleIfMatches(@Param("id") long id, @Param("userId") long userId,
             @Param("expectedTitle") String expectedTitle, @Param("title") String title);
+
+    /**
+     * 用户主动重命名对话；不改变最近活动时间。
+     */
+    @Update("""
+            UPDATE chat_conversation
+            SET title = #{title}, updated_at = updated_at
+            WHERE id = #{id} AND user_id = #{userId}
+            """)
+    int rename(@Param("id") long id, @Param("userId") long userId, @Param("title") String title);
+
+    /**
+     * 仅刷新对话的最近活动时间（用于重新生成回答等不新增轮次的操作）。
+     */
+    @Update("""
+            UPDATE chat_conversation
+            SET updated_at = CURRENT_TIMESTAMP(3)
+            WHERE id = #{id} AND user_id = #{userId}
+            """)
+    int touchActivity(@Param("id") long id, @Param("userId") long userId);
 }

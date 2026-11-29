@@ -73,6 +73,7 @@ Compose 将 PostgreSQL 数据保存在 `pgvector-data` 命名卷中；生产部�
 | 方法 | 路径 | 行为 |
 | --- | --- | --- |
 | GET | `/api/admin/knowledge/documents` | 返回 `[{"id":"UUID","name":"guide.md","chunks":3}]` |
+| GET | `/api/admin/knowledge/documents/{id}/chunks` | 返回该文档的分片列表 `[{"number":1,"text":"..."}]`，按分片编号升序 |
 | POST | `/api/admin/knowledge/documents` | multipart 的 `file` 字段上传，成功 201 |
 | DELETE | `/api/admin/knowledge/documents/{id}` | 删除文档及向量，成功 204 |
 

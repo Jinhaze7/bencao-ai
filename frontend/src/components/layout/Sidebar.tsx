@@ -1,6 +1,6 @@
 import { Button, Dropdown, Skeleton, Spin, Tooltip } from 'antd';
 import { Conversations } from '@ant-design/x';
-import { BgColorsOutlined, CheckOutlined, DeleteOutlined, HistoryOutlined, LogoutOutlined, MessageOutlined, MoonOutlined, PlusCircleOutlined, RightOutlined, SunOutlined, SyncOutlined, UserOutlined } from '@ant-design/icons';
+import { BgColorsOutlined, CheckOutlined, DeleteOutlined, EditOutlined, HistoryOutlined, KeyOutlined, LogoutOutlined, MessageOutlined, MoonOutlined, PlusCircleOutlined, RightOutlined, SunOutlined, SyncOutlined, UserOutlined } from '@ant-design/icons';
 import type { ReactNode, UIEvent } from 'react';
 import UserAvatar from '../common/UserAvatar';
 import type { ThemeMode } from '../../theme';
@@ -12,7 +12,7 @@ const THEME_OPTIONS: { key: ThemeMode; label: string; icon: ReactNode }[] = [
   { key: 'system', label: '跟随系统', icon: <SyncOutlined /> },
 ];
 
-export default function Sidebar({ user, initializing, workspaceLoading, busy, conversations, activeId, hasMore, loadingMore, themeMode, onThemeModeChange, onToggleSidebar, onStartNewChat, onHistoryScroll, onLoadMore, onSelect, onDelete, onProfile, onLogout, onLogin }: {
+export default function Sidebar({ user, initializing, workspaceLoading, busy, conversations, activeId, hasMore, loadingMore, themeMode, onThemeModeChange, onToggleSidebar, onStartNewChat, onHistoryScroll, onLoadMore, onSelect, onDelete, onRename, onProfile, onChangePassword, onLogout, onLogin }: {
   user: SessionUser | null;
   initializing: boolean;
   workspaceLoading: boolean;
@@ -29,12 +29,15 @@ export default function Sidebar({ user, initializing, workspaceLoading, busy, co
   onLoadMore: () => void;
   onSelect: (id: number) => void;
   onDelete: (id: number) => void;
+  onRename: (id: number) => void;
   onProfile: () => void;
+  onChangePassword: () => void;
   onLogout: () => void;
   onLogin: () => void;
 }) {
   const accountMenuItems = [
     { key: 'profile', label: '个人信息', icon: <UserOutlined />, disabled: busy },
+    { key: 'password', label: '修改密码', icon: <KeyOutlined />, disabled: busy },
     {
       key: 'appearance',
       icon: <BgColorsOutlined />,
@@ -66,7 +69,13 @@ export default function Sidebar({ user, initializing, workspaceLoading, busy, co
           if (busy) return;
           onSelect(Number(key));
         }}
-        menu={item => ({ items: [{ key: 'delete', label: '删除对话', danger: true, icon: <DeleteOutlined />, disabled: busy }], onClick: () => onDelete(Number(item.key)) })}
+        menu={item => ({ items: [
+          { key: 'rename', label: '重命名对话', icon: <EditOutlined />, disabled: busy },
+          { key: 'delete', label: '删除对话', danger: true, icon: <DeleteOutlined />, disabled: busy },
+        ], onClick: ({ key }) => {
+          if (key === 'rename') onRename(Number(item.key));
+          else if (key === 'delete') onDelete(Number(item.key));
+        } })}
       /> : user ? <div className="history-empty"><MessageOutlined /><p>还没有对话记录</p><span>从一个问题开始吧。</span></div> : null}
       {!workspaceLoading && conversations.length > 0 && (hasMore || loadingMore) && <div className="history-pagination" aria-live="polite">
         {loadingMore ? <Spin size="small" /> : <Button type="text" size="small" onClick={onLoadMore}>加载更多对话</Button>}
@@ -74,6 +83,7 @@ export default function Sidebar({ user, initializing, workspaceLoading, busy, co
     </div>
     <div className="sidebar-account">{user ? <Dropdown trigger={['click']} menu={{ items: accountMenuItems, onClick: ({ key }) => {
       if (key === 'profile') onProfile();
+      else if (key === 'password') onChangePassword();
       else if (key === 'logout') onLogout();
       else if (key.startsWith('theme-')) onThemeModeChange(key.slice('theme-'.length) as ThemeMode);
     } }}><Button type="text" className="account-button" disabled={busy}><UserAvatar url={user.avatarUrl} size={28} /><span>{user.username}</span><RightOutlined /></Button></Dropdown> : <Button block onClick={onLogin} disabled={initializing}>登录 / 注册</Button>}</div>

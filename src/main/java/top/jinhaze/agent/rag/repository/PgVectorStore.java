@@ -1,14 +1,14 @@
 package top.jinhaze.agent.rag.repository;
 
-import com.alibaba.druid.pool.DruidDataSource;
-import jakarta.annotation.PreDestroy;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,7 +16,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionTemplate;
 import top.jinhaze.agent.common.ApiException;
-import top.jinhaze.agent.config.properties.RagDatabaseProperties;
 import top.jinhaze.agent.config.properties.RagProperties;
 import top.jinhaze.agent.rag.service.RagService;
 
@@ -25,31 +24,21 @@ import top.jinhaze.agent.rag.service.RagService;
 @Slf4j
 public class PgVectorStore {
     public record VectorHit(String documentId, int chunk, double score) {}
-    private final DruidDataSource pool;
+    private static final int QUERY_TIMEOUT_SECONDS = 30;
+    private static final int TRANSACTION_TIMEOUT_SECONDS = 30;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final RagProperties properties;
 
     @Autowired
-    public PgVectorStore(RagDatabaseProperties database, RagProperties properties) {
+    public PgVectorStore(@Qualifier("ragDataSource") DataSource dataSource, RagProperties properties) {
         this.properties = properties;
-        pool = new DruidDataSource();
-        pool.setName("rag-postgres"); pool.setUrl(database.url()); pool.setUsername(database.username());
-        pool.setPassword(database.password()); pool.setDriverClassName("org.postgresql.Driver");
-        pool.setInitialSize(0); pool.setMinIdle(0); pool.setMaxActive(5); pool.setMaxWait(5000);
-        pool.setConnectTimeout(5000); pool.setSocketTimeout(30000); pool.setConnectionErrorRetryAttempts(0);
-        pool.setBreakAfterAcquireFailure(true);
-        jdbc = new JdbcTemplate(pool); jdbc.setQueryTimeout(30);
-        transactions = new TransactionTemplate(new DataSourceTransactionManager(pool)); transactions.setTimeout(30);
+        this.jdbc = new JdbcTemplate(dataSource);
+        this.jdbc.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
+        this.transactions = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        this.transactions.setTimeout(TRANSACTION_TIMEOUT_SECONDS);
     }
 
-    // Constructor retained for repository tests using a mocked JdbcTemplate.
-    PgVectorStore(JdbcTemplate jdbc, TransactionTemplate transactions, RagProperties properties) {
-        this.pool = null;
-        this.jdbc = jdbc;
-        this.transactions = transactions;
-        this.properties = properties;
-    }
 
     public void save(String id, List<RagService.Chunk> chunks) {
         log.info("写入 pgvector：documentId={}, chunks={}", id, chunks.size());
@@ -95,6 +84,5 @@ public class PgVectorStore {
         return vector.stream().map(String::valueOf).collect(Collectors.joining(",", "[", "]"));
     }
 
-    @PreDestroy public void close() { if (pool != null) pool.close(); }
 }
 

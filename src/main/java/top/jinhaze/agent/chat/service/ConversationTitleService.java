@@ -5,6 +5,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
+import top.jinhaze.agent.chat.dto.FirstTurnSaved;
 
 @Service
 @Slf4j
@@ -21,7 +22,7 @@ public class ConversationTitleService {
 
     @Async("conversationTitleExecutor")
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void generate(ConversationService.FirstTurnSaved firstTurn) {
+    public void generate(FirstTurnSaved firstTurn) {
         try {
             String title = normalizeTitle(chat.generateTitle(firstTurn.question()));
             if (title.isEmpty() || title.equals(firstTurn.fallbackTitle())) return;

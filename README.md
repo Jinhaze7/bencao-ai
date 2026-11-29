@@ -14,13 +14,16 @@ MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用�
 - Sa-Token 随机64位凭证，通过 `SESSION` Cookie 携带，`HttpOnly`、`SameSite=Strict`。
 - 登录信息保存在 Redis Token Session 中，不保存密码哈希；30分钟无操作过期，受保护请求成功鉴权时续期。
 - 每次登录生成新凭证；同一浏览器重新登录会废弃旧凭证。允许不同浏览器分别登录，退出仅退出当前凭证。
-- 普通用户可创建、查询、删除自己的对话。完整历史保存在 MySQL，退出或重启后仍保留；模型默认只接收最近10轮上下文。
+- 普通用户可创建、查询、重命名、删除自己的对话。完整历史保存在 MySQL，退出或重启后仍保留；模型默认只接收最近10轮上下文。
 - 模型成功返回后，在短事务中同时保存问题与回答；失败不保存半条问答。并发请求若基于过期上下文生成回复，保存时返回409，避免错乱。
 - 仅在首轮问答成功提交后，使用 Java 21 虚拟线程异步根据首问生成标题；先保留首问截取作为兜底，生成失败不影响回答，也不在后续轮次重新生成。标题保存成功后通过当前用户的 SSE 连接推送，侧栏和当前会话标题同步更新；重连时刷新列表补齐遗漏事件，无需修改表结构。
 - 唯一超级管理员由你手动执行独立SQL脚本初始化，可以创建普通管理员；应用启动不创建或修改该账号。
 - 已接入 **AgentScope + RAG**：使用阿里云百炼 Embedding，文档分块和向量持久化到独立 PostgreSQL / pgvector；普通和流式问答先由数据库完成相似度 Top-K 召回，再交给 AgentScope 回答。两种管理员均可上传、查看和删除 TXT / Markdown 知识文档。数据库初始化、Embedding 配置及管理接口见 [RAG 模块说明](docs/rag.md)。
-- 已接入 **Tavily 联网搜索**：配置密钥后，`web_search` 工具挂载到 AgentScope，模型按时效性需要自行决定是否联网；未配置时行为不变。配置与说明见 [联网搜索](docs/web-search.md)。
+- 已接入 **Tavily 联网搜索**：配置密钥后，`web_search` 工具挂载到 AgentScope，并在输入框提供「自动 / 强制搜索 / 关闭」三档开关，由用户控制本轮是否联网；未配置密钥时开关隐藏、行为不变。配置与说明见 [联网搜索](docs/web-search.md)。
 - 图片上传已接入 EasyImages2.0：头像通过「个人信息」上传和更换，通用接口供其他业务复用；配置、启动及接口说明见 [图片上传](docs/image-upload.md)。这与知识文档上传相互独立。
+- 回答支持 **结构化引用来源**：知识库召回与联网搜索的结果按编号统一展示为来源卡片（标题、链接、摘要），并随回答保存到 `chat_message.citations`。
+- 生成过程支持 **停止生成**（保留已生成的部分内容，不落库）、对最新回答 **重新生成**，以及一键 **复制回答**。
+- 历史对话支持 **重命名**：侧栏对话菜单可修改标题，标题最多 40 个字符。
 
 | role | 角色 | 对话及自己的历史 | 管理知识文档 | 创建普通管理员 |
 | --- | --- | --- | --- | --- |
@@ -57,7 +60,7 @@ MySQL 保存账号和完整对话，Redis 保存 Sa-Token 登录态、当前用�
 
    已有 MySQL 和 Redis 时，先创建应用配置所指向的数据库（字符集 `utf8mb4`），授予应用用户读写权限，再按上一步设置环境变量后启动应用。
 
-3. 应用启动不会检查、创建或迁移数据库表。首次使用空数据库时，在Navicat等MySQL客户端中选中与应用 `DB_URL` 相同的数据库，使用有建表权限的账号手动执行 [sql/init_schema.sql](sql/init_schema.sql)；已有完整业务表时跳过建表脚本。需要初始化超级管理员时，再手动执行 [sql/init_super_admin.sql](sql/init_super_admin.sql)。两个脚本均不会随应用启动运行。
+3. 应用启动不会检查、创建或迁移数据库表。首次使用空数据库时，在Navicat等MySQL客户端中选中与应用 `DB_URL` 相同的数据库，使用有建表权限的账号手动执行 [sql/init_schema.sql](sql/init_schema.sql)；已有完整业务表时跳过建表脚本。从旧版本升级时，若 `chat_message` 表尚无 `citations` 列，手动执行 [sql/add_message_citations.sql](sql/add_message_citations.sql)（幂等，可重复执行）。需要初始化超级管理员时，再手动执行 [sql/init_super_admin.sql](sql/init_super_admin.sql)。这些脚本均不会随应用启动运行。
 
 4. 另开终端启动前端：
 
@@ -94,11 +97,12 @@ Docker数据通过命名卷保存，普通停止或重启不会清空账号和�
 | `AGENT_MAX_HISTORY_TURNS` / `AGENT_TIMEOUT` | `10` / `60s` |
 | `SERVER_ADDRESS` / `SERVER_PORT` | `127.0.0.1` / `8080` |
 
-建表脚本位于 `sql/init_schema.sql`，仅供手动执行，在空数据库中创建3张业务表及数据库备注：
+建表脚本位于 `sql/init_schema.sql`，仅供手动执行，在空数据库中创建5张业务表：
 
 - `user`：账号、唯一邮箱、密码哈希、数字角色、数字状态。生成列+唯一索引保证最多一位超级管理员；约束禁止禁用超级管理员。
 - `chat_conversation`：用户所属的对话、标题、活动时间。
-- `chat_message`：消息序号、消息角色、正文；对话删除时级联删除消息。
+- `chat_message`：消息序号、消息角色、正文及结构化引用来源 JSON（`citations` 列）；对话删除时级联删除消息。
+- `rag_document` / `rag_chunk`：RAG 文档元数据与分块正文，详见 [RAG 模块说明](docs/rag.md)。
 
 项目不包含数据库迁移依赖，且已关闭 Spring SQL 自动初始化；启动不会检查迁移历史或执行SQL脚本。业务接口需要数据库中已有相应表结构。
 超级管理员初始化脚本位于 `sql/init_super_admin.sql`，与建表脚本分开手动执行。应用不需要超级管理员初始化环境变量，即使尚未执行该SQL也可以正常启动。
@@ -123,13 +127,15 @@ SMTP未配置时，系统仍可供已有账号登录，发送注册验证码返�
 | PUT | `/api/auth/me` | `{"username":"小明","avatarUrl":"http://图床地址/i/图片.png"}`，更新当前用户名字与头像，`avatarUrl` 省略或为 null 表示不改头像，成功200返回完整用户信息 |
 | POST | `/api/auth/logout` | 退出当前登录，成功204 |
 | POST | `/api/admin/users` | `{"username":"文档管理员","email":"document-admin@example.com","password":"Password123!"}`，仅超管可创建普通管理员 |
-| GET | `/api/chat` | 当前模型和配置状态，仅普通用户 |
+| GET | `/api/chat` | 当前模型名、模型与联网搜索配置状态，仅普通用户 |
 | GET | `/api/chat/events` | 当前用户的 SSE 推送，`conversation-title` 事件数据为 `{"conversationId":1,"title":"…"}`；25秒心跳，断线自动重连 |
 | GET | `/api/chat/conversations` | 当前用户的历史对话列表，按最近活动排序 |
 | POST | `/api/chat/conversations` | 无请求体，创建对话，成功201 |
-| GET | `/api/chat/conversations/{id}` | 查询自己的对话及完整消息 |
-| POST | `/api/chat/conversations/{id}/messages` | `{"message":"你好"}`，返回 `{"reply":"…"}` |
-| POST | `/api/chat/conversations/{id}/messages/stream` | `{"message":"你好"}`，SSE 流式回答；`delta` 为 `{"delta":"文本片段"}`，保存成功后 `done` 返回 `{"reply":"完整回答"}`，失败时 `error` 返回 `{"status":502,"message":"错误说明"}` |
+| PATCH | `/api/chat/conversations/{id}` | `{"title":"新标题"}`，重命名自己的对话，成功200 |
+| GET | `/api/chat/conversations/{id}` | 查询自己的对话及完整消息，消息含 `citations` |
+| POST | `/api/chat/conversations/{id}/messages` | `{"message":"你好","webSearch":"AUTO"}`，返回 `{"reply":"…","citations":[…]}`；`webSearch` 取值 `AUTO`/`ON`/`OFF`，可省略 |
+| POST | `/api/chat/conversations/{id}/messages/stream` | `{"message":"你好","webSearch":"AUTO"}`，SSE 流式回答；`delta` 为 `{"delta":"文本片段"}`，保存成功后 `done` 返回 `{"reply":"完整回答","citations":[…]}`，失败时 `error` 返回 `{"status":502,"message":"错误说明"}` |
+| POST | `/api/chat/conversations/{id}/regenerate/stream` | `{"webSearch":"AUTO"}`，重新生成最新一条回答；事件格式与流式回答相同 |
 | DELETE | `/api/chat/conversations/{id}` | 删除自己的对话，成功204 |
 
 登录示例：
