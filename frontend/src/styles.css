@@ -271,10 +271,8 @@ a.citation-title:hover{text-decoration:underline}
 .citation-snippet{margin:3px 0 0;color:#7b847d;overflow-wrap:anywhere}
 
 /* ====== 输入框搜索模式与停止按钮 ====== */
-.composer-footer-left{display:flex;align-items:center;gap:12px;min-width:0}
-.composer-hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .composer-tools{display:flex;align-items:center;gap:10px;min-width:0}
-.web-search-entry.ant-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #dce5d5;border-radius:999px;color:#5c7354;background:#f6f9f1;font-size:12px;line-height:1}
+.web-search-entry.ant-btn{display:inline-flex;align-items:center;gap:6px;width:auto;height:30px;padding:0 10px;white-space:nowrap;border:1px solid #dce5d5;border-radius:999px;color:#5c7354;background:#f6f9f1;font-size:12px;line-height:1}
 .web-search-entry.ant-btn:hover{color:#3f5a39!important;border-color:#b9d1ad!important;background:#eef5e7!important}
 .web-search-entry .web-search-caret{font-size:9px;opacity:.65}
 .web-search-entry.is-on.ant-btn{color:#276b3d;border-color:#a6cda9;background:#e5f3e7}
@@ -303,4 +301,4 @@ a.citation-title:hover{text-decoration:underline}
 [data-theme="dark"] .stop-button.ant-btn{color:#e0b3a4;border-color:#4a3530;background:#2b1f1b}
 [data-theme="dark"] .stop-button.ant-btn:hover{color:#f0c9bb!important;border-color:#5a4038!important;background:#37261f!important}
 
-@media(max-width:760px){.web-search-entry .web-search-label,.web-search-entry .web-search-caret{display:none}.web-search-entry.ant-btn{padding:0 8px}.composer-hint{display:none}}
+@media(max-width:760px){.web-search-entry .web-search-label,.web-search-entry .web-search-caret{display:none}.web-search-entry.ant-btn{padding:0 8px}}
