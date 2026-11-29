@@ -30,11 +30,13 @@ export default function Composer({ composerRef, senderRef, notice, configuration
   onNoticeClose: () => void;
 }) {
   const searchMode = SEARCH_MODES.find(mode => mode.key === webSearch) ?? SEARCH_MODES[0];
-  const searchTip = webSearchConfigured
-    ? `联网搜索：${searchMode.label} · ${searchMode.hint}`
-    : '服务端未配置 TAVILY_API_KEY，联网搜索暂不可用';
+  const searchTip = !user
+    ? '登录后可使用联网搜索'
+    : webSearchConfigured
+      ? `联网搜索：${searchMode.label} · ${searchMode.hint}`
+      : '服务端未配置 TAVILY_API_KEY，联网搜索暂不可用';
 
-  // 入口放在输入框内左侧：图标 + 当前档位，点击展开三档选项。
+  // 输入框内右下角的联网搜索入口：图标 + 当前档位，点击展开三档选项。
   const searchEntry = <Tooltip title={searchTip}>
     <Dropdown
       trigger={['click']}
